@@ -122,6 +122,9 @@ async function main(){
  }
  try{
    const a=await person('Taylor',390),b=await person('Rae',320);
+   await click(a,'account');
+   await a.setInputFiles('#portraitFile','cloud/tempo-180.png');
+   await a.waitForSelector('.selfbutton img');
    await click(a,'inviteMenu');await click(a,'invite');
    const code=await a.locator('.invitevalue').textContent();
    await a.click('[data-dismiss]');
@@ -129,6 +132,25 @@ async function main(){
    await b.click('form[data-social=request] .primary');
    await b.waitForSelector('.friendrequest');await click(a,'view');await click(a,'accept');
    await a.waitForSelector('.friendcard');
+   await click(a,'select');
+   await click(a,'cheer');
+   await a.getByText('Cheered',{exact:true}).waitFor();
+   await click(a,'propose');
+   await a.click('form[data-social=challenge] .primary');
+   await a.getByText(/Invitation sent/).waitFor();
+   await click(b,'view');
+   await b.getByText(/Cheered you/).waitFor();
+   await b.waitForSelector('.friendcard img');
+   await click(b,'select');
+   await click(b,'joinChallenge');
+   await b.getByText(/In progress/).waitFor();
+   assert.equal(await b.locator('.fchart').count(),0);
+   await click(a,'view');
+   await a.getByText(/In progress/).waitFor();
+   await click(a,'endChallenge');
+   await a.waitForSelector('[data-social-action=propose]');
+   await click(b,'list');
+   await click(a,'list');
    await a.click('nav [data-tab=Home]');await a.click('[data-work=new]');
    await a.fill('[name=lift]','Bench press');await a.fill('[name=kg]','80');await a.fill('[name=reps]','8');
    await a.click('#workout .primary');
@@ -155,6 +177,7 @@ async function main(){
    await a.click('form[data-social=selectMetrics] .primary');
    await shot(a,'WeekConsent');await click(a,'confirmShare');await a.waitForSelector('[data-social-action=revoke]');
    await click(b,'view');
+   await b.locator('.friendcard').filter({hasText:'Updated '}).waitFor();
    assert.match(await b.locator('.friendcard').textContent(),/Updated /);
    await click(b,'select');await b.waitForSelector('.fchart');
    await click(b,'metric');await shot(b,'PilotWeek');

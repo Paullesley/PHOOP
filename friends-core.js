@@ -100,7 +100,7 @@ const circles=(()=>{
    prune(s,now);
    const person=peer(s,id);
    if(!person)return null;
-   const me={name:person.name,id,...(person.pending?{pending:true}:{})};
+   const me={name:person.name,id,photo:person.photo,...(person.pending?{pending:true}:{})};
    const code=s.codes.find(x=>x.owner===id);
    const friends=[],incoming=[],outgoing=[];
    for(const e of s.edges){
@@ -116,7 +116,9 @@ const circles=(()=>{
        const auto=autoList(s).find(x=>x.from===id&&x.to===other);
        const receivedHistory=historyList(s).find(x=>x.from===other&&x.to===id);
        const sentHistory=historyList(s).find(x=>x.from===id&&x.to===other);
-       friends.push({...f,received,sent,
+       friends.push({...f,received,sent,photo:profile.photo,
+         cheer:e.from===id?e.back:e.forward,cheered:e.from===id?e.forward:e.back,
+         challenge:e.challenge,
          ...(auto?{auto:{fields:[...auto.fields],at:auto.at,...(auto.saveHistory?{saveHistory:true}:{})}}:{}),
          ...(receivedHistory?{receivedHistory:{at:receivedHistory.at,days:receivedHistory.days}}:{}),
          ...(sentHistory?{sentHistory:{at:sentHistory.at,fields:[...sentHistory.fields],count:sentHistory.days.length}}:{})});
@@ -152,6 +154,11 @@ const circles=(()=>{
      return;
    }
    if(me.pending)fail('Choose your display name first.');
+   if(req.action==='photo'){
+     if(req.photo===''){delete me.photo;return;}
+     if(typeof req.photo!=='string'||req.photo.length>7500||!/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(req.photo))fail('Choose a smaller photo.');
+     me.photo=req.photo;return;
+   }
    if(req.action==='invite'||req.action==='invalidate'){
      s.codes=s.codes.filter(c=>c.owner!==id);
      if(req.action==='invite')s.codes.push({owner:id,value:newCode(),expires:now+86400000});
@@ -177,6 +184,27 @@ const circles=(()=>{
    }
    if(peer(s,target)?.pending)fail('Wait for this member to choose a display name.');
    if(req.action==='accept'&&edge.to===id&&!edge.accepted){edge.accepted=true;return;}
+   if(edge.accepted){
+     if(req.action==='cheer'){
+       const key=edge.from===id?'forward':'back';
+       if(edge[key])delete edge[key];else edge[key]=now;
+       return;
+     }
+     if(req.action==='challenge'){
+       if(edge.challenge)fail('Finish your current challenge first.');
+       const caps={sessions:7,steps:350000,minutes:3000};
+       if(!Object.hasOwn(caps,req.metric)||typeof req.metric!=='string'||!Number.isInteger(req.goal)||req.goal<1||req.goal>caps[req.metric])fail('Choose a valid weekly goal.');
+       edge.challenge={from:id,metric:req.metric,goal:req.goal};return;
+     }
+     if(req.action==='joinChallenge'){
+       const c=edge.challenge;
+       if(!c||c.from===id||c.start)fail('No invitation to accept.');
+       const start=Date.parse(req.start);
+       if(!Number.isFinite(start)||Math.abs(start-now)>36*3600000||new Date(start).toISOString().slice(0,10)!==req.start)fail('Check the date.');
+       c.start=req.start;return;
+     }
+     if(req.action==='endChallenge'){delete edge.challenge;return;}
+   }
    if(!edge.accepted||!['share','revoke','setAuto','stopAuto','autoSync','clearHistory'].includes(req.action))fail('Both people must accept first.');
    if(req.action==='clearHistory'){
      s.histories=historyList(s).filter(h=>h.from!==id||h.to!==target);

@@ -22,7 +22,7 @@ function cacheFriendSnapshot(next){
  autoSnapshot=next;autoProfile=!!next;autoCheckedAt=Date.now();
 }
 function resetFriendView(){
- friendState=undefined;friendId='';friendError='';friendRange='7d';weekDraft=null;friendEpoch++;
+ circleTab='Circle';friendState=undefined;friendId='';friendError='';friendRange='7d';weekDraft=null;friendEpoch++;
 }
 function dateBefore(date,i){
  const x=new Date(date+'T12:00:00');x.setDate(x.getDate()-i);return day(x);
@@ -34,6 +34,7 @@ function sampleFriends(){
  db.codes.push({owner:'kai',value:'TEMPOTEST',expires:now+86400000});
  const dates=Array.from({length:7},(_,i)=>dateBefore(day(now),6-i));
  db.shares.push({from:'max',to:'me',at:now,packet:dates.map((date,i)=>({date,sessions:[1,1,0,1,0,1,1][i],
+   sleep:[457,422,465,489,455,402,430][i],recovery:[72,61,66,81,68,75,79][i],
    minutes:[35,55,0,62,0,48,58][i],volume:[4800,5920,0,7300,0,6300,7870][i],
    steps:[7600,9800,6300,11400,7450,8800,12120][i],strain:[7,12,0,15,0,11,14][i]}))},
    {from:'sofia',to:'me',at:now,packet:dates.map((date,i)=>({date,sessions:[0,1,1,0,1,1,0][i],
@@ -87,8 +88,8 @@ function onlySelected(packet,keys){
 const sharedKeys=packet=>shareKeys.filter(k=>packet.some(d=>finite(d[k])));
 const otherFriend=()=>friendState?.friends.find(f=>f.id===friendId);
 const initials=name=>esc(name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase());
-const avatar=f=>`<span class="portrait">${initials(f.name)}</span>`;
-const socialButton=(label,act,target='',cls='pill')=>button(label,`data-social-action="${act}" data-target="${esc(target)}"`,cls);
+const avatar=f=>f.photo?`<img class="portrait" alt="" src="${esc(f.photo)}">`:`<span class="portrait">${initials(f.name)}</span>`;
+const socialButton=(label,act,target='',cls='pill')=>button(label,`data-social-action="${act}" ${act==='cheer'?'aria-label="Toggle cheer"':''} data-target="${esc(target)}"`,cls);
 const socialLink=(label,act,target)=>socialButton('<span>'+label+'</span>'+arrow,act,target,'listrow');
 const socialAlert=msg=>`<p class="social-error" role="alert">${esc(msg)}</p>`;
 const weekRange=packet=>shortDate(packet[0].date)+' – '+shortDate(packet[packet.length-1].date);
@@ -112,8 +113,13 @@ function friendCard(f){
  const hist=f.receivedHistory;
  const subtitle=packet?weekRange(packet)+' · '+updatedLabel(f.received.at):hist?.days?.length?'30-day history · '+updatedLabel(hist.at):'No shared week yet';
  const preview=packet||hist?.days?.slice(-7);
+ const last=preview?.at(-1);
+ const metric=preview&&['minutes','steps','sessions','sleep','volume','strain','recovery'].find(k=>dailyValues(preview,k).length>1);
+ const peak=metric?Math.max(1,...dailyValues(preview,metric)):1;
+ const mini=metric?`<span class="mini-trend" aria-label="${sharingFields[metric][0]} trend">${preview.map(d=>`<i style="height:${finite(d[metric])?Math.max(2,d[metric]*16/peak):0}px"></i>`).join('')}</span>`:'';
+ const line=last?['minutes','steps','sleep','sessions','recovery','volume'].filter(k=>finite(last[k])).slice(0,2).map(k=>metricValue(k,last[k])+' '+(k==='sleep'?'sleep':sharingFields[k][1])).join(' · '):'';
  return socialButton(`<span class="flex">${avatar(f)}<span class="fwho"><b>${esc(f.name)}</b><small>${subtitle}</small></span>${arrow}</span>
- ${preview?weekTiles(preview):''}`,'select',f.id,'card friendcard');
+ <span class="circle-row"><span>${line||'View shared stats'}${mini}${f.cheer?'<small>Cheered you · '+shortDate(day(f.cheer))+'</small>':''}</span>${rings(last)}</span>`,'select',f.id,'card friendcard');
 }
 function socialForm(action,inside){
  return `<form data-social="${action}">${inside}<p class="social-error" role="alert"></p></form>`;
@@ -143,11 +149,14 @@ function friendsPage(){
  ${incoming?socialButton('Accept','accept',p.id):''}${socialButton(incoming?'Decline':'Cancel','disconnect',p.id,'ftext')}</div>`;
  return heading+`<div class="flex friendtoolbar">${socialButton(avatar(state.me)+'<span>'+esc(state.me.name)+'</span>','account','','selfbutton')}
  ${socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
+ `<div class="circle-tabs">${['Circle','Compete','Awards'].map(k=>socialButton(k,'circleTab',k,k===circleTab?'chosen':'')).join('')}</div>`+
+ (circleTab==='Awards'?cabinet():circleTab==='Compete'?league(state.friends):
+ circleHighlights(state.friends)+
+ `<div class="flex"><h2 class="circle-title">My circle</h2>${socialButton('Refresh','view','','ftext')}</div>`+
+ (state.friends.map(friendCard).join('')||'<section class="card"><h2>Start your group</h2><p>Create an invite or enter a friend’s code. You both choose what to share after approval.</p></section>')+
  (state.incoming.length?section('Requests',state.incoming.map(f=>request(f,true)).join('')):'')+
  (state.outgoing.length?section('Awaiting approval',state.outgoing.map(f=>request(f,false)).join('')):'')+
- `<div class="flex"><h3>Shared weeks · ${state.friends.length} friends</h3>${socialButton('Refresh','view','','ftext')}</div>`+
- (state.friends.map(friendCard).join('')||'<section class="card"><h2>Start your group</h2><p>Create an invite or enter a friend’s code. You both choose what to share after approval.</p></section>')+
- `<p class="hint">${state.friends.some(x=>x.auto)?'Auto-sharing updates when you open or use Tempo. Only selected fields are sent.':'Only shared days count. Choose a friend to share once or turn on automatic sharing.'}</p>`;
+ `<p class="hint">${state.friends.some(x=>x.auto)?'Auto-sharing updates when you open or use Tempo. Only selected fields are sent.':'Only shared days count. Choose a friend to share once or turn on automatic sharing.'}</p>`);
 }
 function weekChart(packet){
  const keys=sharedKeys(packet),k=keys.includes(friendMetric)?friendMetric:keys[0];
@@ -192,7 +201,7 @@ function friendDetail(f){
    packet?rangeToggle+weekChart(packet)+'<small>'+updatedLabel(f.received.at)+' · expires '+shortDate(day(f.received.at+7*86400000))+'</small>':
    '<p>Each person chooses when and what to share.</p>';
  return socialButton(icon('left',16)+' All friends','list','','ftext')+
- `<section class="card"><div class="flex">${avatar(f)}<div class="fwho"><h2>${esc(f.name)}</h2><small>${headDate}</small></div>${socialButton('Refresh','view','','ftext')}</div>
+ friendOverview(f)+`<section class="card"><div class="flex"><div class="fwho"><h2>Shared trends</h2><small>${headDate}</small></div>${socialButton('Refresh','view','','ftext')}</div>
  ${body}</section>`+
  section('What you share',sharingBody)+
  socialButton('Remove friend','remove',f.id,'danger');
@@ -280,6 +289,9 @@ document.addEventListener('submit',e=>{
  if(!form.dataset.social)return;
  e.preventDefault();
  const values=new FormData(form);
+ if(form.dataset.social==='challenge'){
+   friendsRequest('challenge',{...Object.fromEntries(values),goal:Number(values.get('goal'))});return;
+ }
  if(form.dataset.social==='selectMetrics'){
    const keys=values.getAll('metric');
    const auto=values.get('auto')==='yes';
@@ -298,8 +310,19 @@ document.addEventListener('click',async e=>{
  if(a==='select'||a==='list'){friendId=id;friendMetric='sessions';friendRange='7d';render();window.scrollTo(0,0);return;}
  if(a==='metric'){friendMetric=id;render();return;}
  if(a==='range'){friendRange=id;render();return;}
+ if(a==='circleTab'){circleTab=id;render();return;}
+ if(a==='rank'){rankBy=id;render();return;}
+ if(a==='joinChallenge'){await friendsRequest(a,{target:id,start:day(Date.now())});return;}
+ if(a==='propose'){
+   show('Seven-day challenge',socialForm('challenge',`<input type="hidden" name="target" value="${esc(id)}">
+   <label>Challenge<select name="metric"><option value="sessions">Active days</option><option value="minutes">Training minutes</option><option value="steps">Steps</option></select></label>
+   ${qty('goal','Weekly target',3,350000,1)}
+   <p>Starts when accepted. Set up to 7 active days, 3,000 minutes or 350,000 steps. Each person controls shared stats separately.</p><button class="primary">Send invitation</button>`));
+   return;
+ }
+ if(a==='clearPhoto'){await friendsRequest('photo',{photo:''});return;}
  if(a==='account'){
-   show('Friends profile',`<h2>${esc(friendState.me.name)}</h2><p>${data.sample?'This fictional profile resets on reload.':(onlineFriends?'Use your private sign-in key to return to this profile.':'This profile belongs to this browser.')+' The group server stores your nickname, connections, invites and explicitly shared summaries. Deleting this profile removes those records, including both directions of sharing. Your local log is separate.'}</p>${data.sample?'':socialButton('Delete Friends profile','deletePrompt','','danger')}`);
+   show('Friends profile',`<h2>${esc(friendState.me.name)}</h2><label>Profile photo<small> Choosing a photo immediately shares a cropped copy with your accepted friends.</small><input id="portraitFile" type="file" accept="image/jpeg,image/webp,image/png"></label>${friendState.me.photo?socialButton('Remove photo','clearPhoto'):''}<p>${data.sample?'This fictional profile resets on reload.':(onlineFriends?'Use your private sign-in key to return to this profile.':'This profile belongs to this browser.')+' The group server stores your nickname, connections, invites and explicitly shared summaries. Deleting this profile removes those records, including both directions of sharing. Your local log is separate.'}</p>${data.sample?'':socialButton('Delete Friends profile','deletePrompt','','danger')}`);
    return;
  }
  if(a==='deletePrompt'){
@@ -403,3 +426,101 @@ globalThis.tempoAutoShare=(()=>{
  }
  return {schedule,run};
 })();
+
+// Circle views only read the current user's snapshot.
+let circleTab='Circle',rankBy='sessions';
+const circleRows=f=>f.received?.packet||f.receivedHistory?.days?.slice(-7)||[];
+const thisWeek=days=>days.filter(d=>d.date>=dateBefore(day(Date.now()),6)&&d.date<=day(Date.now()));
+const activeCount=days=>days.filter(d=>d.sessions>0).length;
+const awardLevels=[1,3,5,6,7];
+const awardNames=['First move','Triple play','Five strong','Six in sync','Perfect week'];
+function badge(n,locked=false){
+ const tier=awardLevels.filter(v=>n>=v).length-1;
+ return `<span aria-hidden="true" class="medallion tier${tier} ${locked?'locked':''}"><i><b>${tier===4?'✦':awardLevels[tier]||'–'}</b></i></span>`;
+}
+function rings(row={}){
+ const goals=[['minutes',30,'#ff235e','#48122a'],['sleep',480,'#b2fa0a','#283b0d'],['recovery',100,'#00eaff','#093d46']];
+ const label=goals.map(([k,max])=>sharingFields[k][0]+' '+(finite(row[k])?metricValue(k,row[k])+' of '+metricValue(k,max):'unavailable')).join(', ');
+ return `<svg class="friend-rings" viewBox="0 0 108 108" role="img" aria-label="${label}">
+ <circle cx="54" cy="54" r="53" fill="#09090d"/>
+ ${goals.map(([k,max,color,track],i)=>{
+   const r=46-15*i,v=row[k],part=finite(v)?Math.min(1,v/max):0;
+   const arc=`<circle cx="54" cy="54" r="${r}" fill="none" stroke-width="13.5"`;
+   const a=2*Math.PI*part,x=54+r*Math.sin(a),y=54-r*Math.cos(a);
+   return arc+` stroke="${finite(v)?track:'#2d2935'}"/>`+
+    (part>0?arc+` stroke="${color}" pathLength="100" stroke-linecap="round" transform="rotate(-90 54 54)" stroke-dasharray="${part*100} 100"/>`:'')+
+    (part>.12?`<circle cx="${x+1.3}" cy="${y+1.2}" r="7" fill="#000" opacity=".24"/><circle cx="${x}" cy="${y}" r="6.75" fill="${color}"/>`:'');
+ }).join('')}</svg>`;
+}
+function circleHighlights(friends){
+ const cards=friends.map(f=>{
+  const days=thisWeek(circleRows(f)),n=activeCount(days),tier=awardLevels.filter(t=>t<=n).length-1;
+  const best=days.filter(d=>d.steps>0).sort((a,b)=>b.steps-a.steps)[0];
+  if(!n&&!best&&!f.cheer)return '';
+  const headline=n?awardNames[tier]:best?num(best.steps)+' steps':'Cheering you on';
+  const line=n?n+' active day'+(n===1?'':'s')+' this week':best?'Best shared day · '+shortDate(best.date):shortDate(day(f.cheer));
+  return `<article class="highlight"><div class="flex">${avatar(f)}<b>${esc(f.name)}</b>${socialButton(icon('Recovery',19), 'cheer',f.id,'heart'+(f.cheered?' sent':''))}</div>
+  ${n?badge(n):'<span class="big-glow">'+icon(best?'cardio':'Recovery',50)+'</span>'}<strong>${headline}</strong><small>${line}</small></article>`;
+ }).join('');
+ return cards?'<h2 class="circle-title">Highlights</h2><div class="highlights">'+cards+'</div>':'';
+}
+function cabinet(){
+ const n=activeCount(summariesForSharing());
+ return `<section class="card trophy-case"><small>Last 7 days</small><h2>${n} active days</h2><div>${awardLevels.map((v,i)=>`<div>${badge(v,n<v)}<b>${awardNames[i]}</b><small>${v} day${v===1?'':'s'} · ${v<=n?'Earned':'Locked'}</small></div>`).join('')}</div><p>One workout day earns one point. These medals reflect your rolling week.</p></section>`;
+}
+function scoreFor(days,key){
+ const values=dailyValues(days,key);
+ if(!values.length)return null;
+ return key==='sessions'?activeCount(days):values.reduce((a,b)=>a+b,0);
+}
+const contestLabels={sessions:'Active days',steps:'Steps',minutes:'Minutes'};
+function challengePanel(f){
+ const c=f.challenge;
+ if(!c)return socialButton('Challenge '+esc(f.name),'propose',f.id,'pill');
+ const title=num(c.goal)+' '+contestLabels[c.metric].toLowerCase();
+ const incoming=c.from===f.id;
+ const end=c.start&&dateBefore(c.start,-6);
+ const result=days=>scoreFor(days.filter(d=>d.date>=c.start&&d.date<=end),c.metric);
+ const line=(name,v)=>`<div class="race-line"><span>${esc(name)}</span><progress max="${c.goal}" value="${v||0}"></progress><b>${v==null?'—':num(v)}</b></div>`;
+ return `<section class="card race"><small>${esc(f.name)} · ${end?(end<day(Date.now())?'Finished':'In progress'):incoming?'Invited you':'Invitation sent'}</small><h2>${title}</h2>
+ ${end?'<small>'+shortDate(c.start)+' – '+shortDate(end)+'</small>'+line('You',result(summariesForSharing(30)))+line(f.name,result([...new Map([...(f.receivedHistory?.days||[]),...circleRows(f)].map(d=>[d.date,d])).values()]))+'<small>Based on available days. Missing stats stay private.</small>':incoming?socialButton('Accept','joinChallenge',f.id):''}
+ ${socialButton(end?'Close challenge':incoming?'Decline':'Cancel','endChallenge',f.id,'ftext')}</section>`;
+}
+function friendOverview(f){
+ const days=circleRows(f),last=days.at(-1),n=activeCount(thisWeek(days));
+ const stats=['minutes','sleep','recovery'].map((k,i)=>`<div><small>${['Training','Sleep','Recovery'][i]}</small><b>${finite(last?.[k])?metricValue(k,last[k])+(i===0?' min':''):'—'}</b></div>`).join('');
+ const recent=days.filter(d=>d.sessions>0).reverse().slice(0,3);
+ const bests=['steps','volume','minutes'].map(k=>{
+   const values=dailyValues(f.receivedHistory?.days||days,k);
+   if(values.length<2||!Math.max(...values))return '';
+   return item(sharingFields[k][0],num(Math.max(...values))+' '+sharingFields[k][1]);
+ }).join('');
+ return `<section class="card overview"><div class="flex">${avatar(f)}<h2>${esc(f.name)}</h2>${socialButton(f.cheered?'Cheered':'Cheer','cheer',f.id,'pill')}</div>
+ ${last?`<small>${shortDate(last.date)} · Latest shared day</small><div class="ring-grid">${rings(last)}<div>${stats}</div></div>
+ <small>Ring references · 30 min training, 8 h sleep, 100 recovery. Dashes mean unavailable.</small>`:''}
+ ${n?'<div class="earned">'+badge(n)+awardNames[awardLevels.filter(x=>x<=n).length-1]+'</div>':''}
+ ${recent.map(d=>item(shortDate(d.date),d.sessions+' session'+(d.sessions===1?'':'s')+(finite(d.volume)?' · '+num(d.volume)+' kg':''))).join('')}
+ ${bests?'<details><summary>Best days in shared history</summary>'+bests+'</details>':''}
+ </section>${challengePanel(f)}`;
+}
+function league(friends){
+ const rows=[{name:'You',days:summariesForSharing()},...friends.map(f=>({name:f.name,days:thisWeek(circleRows(f))}))].map(x=>({...x,value:scoreFor(x.days,rankBy)})).filter(x=>x.value!=null).sort((a,b)=>b.value-a.value);
+ return `<section class="card standings"><h2>Last 7 days</h2><div class="fchips">${Object.keys(contestLabels).map(k=>socialButton(contestLabels[k],'rank',k,k===rankBy?'active':'')).join('')}</div>
+ ${rows.map(r=>`<div class="ranking"><small>${rows.findIndex(x=>x.value===r.value)+1}</small><b>${esc(r.name)}</b><strong>${num(r.value)}</strong></div>`).join('')||'<p>No shared results yet.</p>'}
+ <small>Only available days count. Friends may see different results.</small></section><h2 class="circle-title">Challenges</h2>
+ ${friends.map(challengePanel).join('')||'<p>Add a friend to start a challenge.</p>'}`;
+}
+async function updatePortrait(input){
+ const file=input.files[0];
+ if(!file)return;
+ const epoch=friendEpoch;
+ try{
+  if(file.size>12000000||!/^image\/(jpeg|webp|png)$/.test(file.type))throw Error();
+  const img=await createImageBitmap(file),size=Math.min(img.width,img.height);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=88;
+  canvas.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,88,88);
+  img.close();
+  if(epoch===friendEpoch&&input.isConnected&&sheet.open)await friendsRequest('photo',{photo:canvas.toDataURL('image/jpeg',.55)});
+ }catch{input.closest('label').querySelector('small').textContent='Choose a JPG, PNG or WebP under 12 MB.';}
+}
+document.addEventListener('change',e=>{if(e.target.id==='portraitFile')updatePortrait(e.target)});

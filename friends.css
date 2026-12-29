@@ -3,24 +3,24 @@
 .socialdemo{justify-content:space-between;color:#f5d694;font-size:12px;margin:-9px 0 16px;min-height:24px}
 .socialdemo button{font-weight:600;border-bottom:1px solid}
 .friendtoolbar{margin-bottom:12px}
-.portrait{display:grid;place-items:center;min-width:39px;height:39px;border-radius:50%;font-weight:650;font-size:15px;background:#233d50;color:#badfff}
+.portrait{display:grid;place-items:center;min-width:39px;height:39px;border-radius:50%;font-weight:650;font-size:15px;background:#443355;color:#e6d5ff}
 .selfbutton{font-size:14px;gap:10px;min-width:0}
 .selfbutton span+span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.friendtoolbar .pill{flex-shrink:0;color:#0c1720;background:#bee3ff;min-height:40px}
+.friendtoolbar .pill{flex-shrink:0;color:#0c1720;background:var(--accent);min-height:44px}
 .friendrequest{gap:10px;flex-wrap:wrap}
 .friendrequest b{flex:1;overflow-wrap:anywhere}
 .friendrequest+.friendrequest{margin-top:14px}
 .fwho{flex:1;overflow-wrap:anywhere;font-size:17px}
 .fwho small{display:block;margin-top:3px}
-.friendcard:nth-of-type(even) .portrait{background:#173b34;color:#83f6c7}
+.friendcard:nth-of-type(even) .portrait{background:#523343;color:#ffc09b}
 .fstats{border-top:1px solid #ffffff12;padding-top:13px;margin-top:12px;gap:6px}
 .fstats div{flex:1;min-width:0}
 .fstats b{display:block;font-size:20px;font-weight:620;letter-spacing:-.6px}
 .fstats small{font-size:11px}
-.ftext{font-size:13px;color:#b8dffc;min-height:40px}
+.ftext{font-size:13px;color:#b8dffc;min-height:44px}
 .fchips{flex-wrap:wrap;gap:5px;margin:15px 0}
 .fchips button{border-radius:15px;background:#ffffff09;padding:7px 11px;font-size:12px}
-.fchips .active{background:#bee3ff;color:#09151c}
+.fchips .active{background:var(--accent);color:#09151c}
 .fchart{gap:4px;justify-content:space-around;align-items:end;margin:14px 0}
 .fchart>div{text-align:center;flex:1;min-width:0}
 .fchart>div>div{height:90px;display:flex;flex-direction:column;justify-content:end;margin:5px auto;max-width:24px}
@@ -32,16 +32,78 @@
 .faxis{display:flex;justify-content:space-between;color:var(--soft);font-size:10px;margin-bottom:10px}
 .frange{display:flex;gap:6px;margin:12px 0 2px}
 .frange button{border-radius:14px;background:#ffffff09;padding:6px 12px;font-size:12px;color:#d6e0e8}
-.frange .active{background:#233d50;color:#badfff;font-weight:600}
+.frange .active{background:#443355;color:#e6d5ff;font-weight:600}
 .social-error{color:#ffb1a3!important;overflow-wrap:anywhere}
 .invitevalue{font-family:Consolas,monospace;text-align:center;user-select:all;letter-spacing:1px;padding:16px 0;font-size:19px;background:#ffffff08;border-radius:8px}
 .sharecheck,.shareauto{gap:10px;margin:0;min-height:48px;color:white}
 .shareauto{display:flex;align-items:center;border-top:1px solid #ffffff16;margin-top:8px;padding-top:10px;font-size:14px}
 .sharecheck small{margin-left:auto}
 .sharecheck input,.shareauto input{appearance:auto;min-height:0;width:20px;height:20px;margin:0;accent-color:#78d7ff}
-.fauto{color:#83f6c7;font-size:12px;font-weight:600;margin-left:8px;white-space:nowrap}
+.fauto{color:#ffc09b;font-size:12px;font-weight:600;margin-left:8px;white-space:nowrap}
 .fpreview{gap:6px;flex-wrap:wrap}
 .fpreview span{font-size:11px;padding:6px 8px;border-radius:6px;background:#ffffff08;color:var(--soft)}
 .fpreview b{display:block;color:white;font-size:13px}
 #sheet h2,#sheet .primary{overflow-wrap:anywhere}
 @media(max-width:365px){.friendrequest{gap:6px}.friendrequest .pill{padding:7px 9px}.fstats b{font-size:17px}.fchart small{font-size:9px}}
+
+/* Circle */
+main:has(.circle-tabs) h1{font-size:32px;letter-spacing:-1.2px;margin-bottom:13px}
+.circle-tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;background:#ffffff0b;border-radius:28px;gap:2px}
+.circle-tabs button{font-size:14px;font-weight:570;min-height:42px;border-radius:24px;color:var(--soft)}
+.circle-tabs .chosen{background:#ffffff1f;color:white;box-shadow:0 3px 8px #12092136}
+.circle-title{font-size:21px;letter-spacing:-.6px;margin:20px 0 12px}
+.highlights{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:0 16px;scroll-padding:16px}
+.highlight{scroll-snap-align:start;flex:0 0 70%;background:radial-gradient(ellipse at 52% 35%,#87534370,transparent 68%),linear-gradient(145deg,#48313e,#281f31);border:1px solid #ffffff10;border-radius:24px;padding:12px 14px 18px;text-align:center;min-width:0}
+.highlight:nth-child(even){background:radial-gradient(ellipse at 52% 35%,#7754ac6b,transparent 70%),linear-gradient(145deg,#392f54,#272035)}
+.highlight .flex,.overview .flex{gap:8px}
+.highlight .portrait{height:32px;width:32px;min-width:32px;background:#ffffff17;color:white}
+.highlight .flex b,.overview h2{flex:1;overflow-wrap:anywhere;text-align:left;font-size:15px}
+.highlight strong,.highlight small,.circle-row small,.trophy-case small{display:block}
+.highlight strong{font-size:19px;letter-spacing:-.5px}
+.highlight small{margin-top:4px;font-size:13px}
+.heart{display:grid;place-items:center;border-radius:50%;width:44px;height:44px;background:#ffffff0c}
+.heart.sent{color:#ffaf90;background:#ff99772a}
+.medallion,.big-glow{display:grid;place-items:center;margin:7px auto 16px;width:95px;height:95px}
+.medallion{--metal:#ffbb84;border-radius:50%;background:conic-gradient(from 45deg,#fff9e8,var(--metal),#57404c,var(--metal),white,var(--metal),#774746,var(--metal),#fff9e8);box-shadow:0 8px 14px #12092366,inset 0 0 0 2px #fff4}
+.medallion i{display:grid;place-items:center;width:86%;height:86%;border:2px solid #35193859;border-radius:50%;background:repeating-conic-gradient(#ffffff44 0 1deg,transparent 1deg 6deg),linear-gradient(150deg,#fff7,var(--metal),#2d143899);box-shadow:inset 0 3px 6px #1c153555}
+.medallion b{display:grid;place-items:center;font:italic 800 32px/1 system-ui;color:#291834d9;border-radius:50%;width:70%;height:70%;text-shadow:0 1px 0 #fffb;background:linear-gradient(140deg,white,var(--metal) 65%);box-shadow:0 2px 4px #0006}
+.tier1{--metal:#c0c4db}.tier2{--metal:#ffce6b}.tier3{--metal:#b0f9ec}.tier4{--metal:#d8baff}
+.medallion.locked{filter:grayscale(1);opacity:.24}
+.trophy-case,.race,.overview{margin-top:16px}
+.trophy-case>div{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:20px 8px;margin:20px 0}
+.trophy-case b:not(i b){font-size:15px}
+.friendcard{background:linear-gradient(120deg,#34293eaa,#292333aa);border:1px solid #ffffff0b}
+.circle-row,.earned,.ring-grid,.race-line{display:flex;align-items:center;gap:12px}
+.circle-row{justify-content:space-between;font-size:16px;color:#ffd0ac;font-weight:570;margin:4px 0 -6px}
+.friend-rings{width:69px;flex-shrink:0}
+.ring-grid{margin:18px 0}.ring-grid .friend-rings{width:39%}
+.ring-grid>div{flex:1}.ring-grid>div>div{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.earned .medallion{margin:10px 0;width:55px;height:55px}.earned .medallion b{font-size:19px}
+.race-line{margin:10px 0}.race-line progress{flex:1;min-width:0;accent-color:var(--accent)}
+.race-line span{max-width:36%;overflow-wrap:anywhere}.race small{display:block;overflow-wrap:anywhere}
+.race .ftext,.race .pill,.standings~.pill{margin:10px 6px 0 0;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+ .highlight,.trophy-case{animation:sheet-in .24s ease-out}
+ .tier4:not(.locked){animation:iridescent 6s linear infinite}
+ @keyframes iridescent{to{filter:hue-rotate(360deg)}}
+}
+
+
+@media(max-width:359px){
+ .highlights{margin:0 -12px;padding:0 12px;scroll-padding:12px}
+ .highlight{flex-basis:77%}
+ .circle-tabs button{font-size:13px}
+ .trophy-case>div{gap:18px 4px}
+}
+.friendcard .fwho small{letter-spacing:-.2px}
+.overview .pill{flex-shrink:0}
+.race .ftext{min-height:44px}
+
+
+.mini-trend{display:flex;height:16px;align-items:end;gap:4px;margin:5px 0}
+.mini-trend i{width:9px;background:linear-gradient(#ffd1ab,#ff9976a1);border-radius:3px}
+.overview summary{margin-top:10px;font-size:14px;color:var(--accent)}
+
+.ring-grid>div>div:nth-child(1) b{color:#ff537f}
+.ring-grid>div>div:nth-child(2) b{color:#b2fa0a}
+.ring-grid>div>div:nth-child(3) b{color:#00eaff}

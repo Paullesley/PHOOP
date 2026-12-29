@@ -1,5 +1,6 @@
 'use strict';
 const paths={
+ Medal:'M5 3h5l2 4 2-4h5l-4 7M5 3l4 7M12 9a6 6 0 1 1 0 12 6 6 0 1 1 0-12M12 13v4',
  Friends:'M15 21v-2c0-5-13-5-13 0v2M8.5 12a4 4 0 1 1 0-8 4 4 0 1 1 0 8M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5v1',
  Home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
  Health:'M3 12h4l3-8 4 16 3-8h4 M3 6V3h3m12 0h3v3M3 18v3h3m12 0h3v-3',
@@ -29,24 +30,45 @@ const fields={energy:'Energy',stress:'Stress',focus:'Focus',mood:'Mood',soreness
 const habits={late:'Late meal',caffeine:'Caffeine after 2 pm',alcohol:'Alcohol',creatine:'Creatine'};
 const vitals=[RHR,NIGHT,BREATH,'oxygen',TEMP];
 const sampleNote=()=>data.sample?'<p class="hint">Sample mode · Edits reset on reload. Choose Personal to keep your own entries.</p>':'';
+const tempoMark=`<svg width="29" height="29" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="13"><path stroke="#ffcf96" d="M13 61L27 38"/><path stroke="#ff916e" d="M35 76L65 24"/><path stroke="#d0b5ff" d="M73 62L87 39"/></svg>`;
+const horizon=`<svg class="horizon" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
+ <defs><linearGradient id="sky" x2=".2" y2="1"><stop stop-color="#73559b"/><stop offset=".54" stop-color="#e59092"/><stop offset="1" stop-color="#ffd496"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffdd97"/><stop offset="1" stop-color="#ffb483" stop-opacity="0"/></radialGradient></defs>
+ <path fill="url(#sky)" d="M0 0H400V200H0Z"/><circle cx="307" cy="97" r="106" fill="url(#halo)"/>
+ <g fill="#fff5df"><circle cx="254" cy="39" r="1.3"/><circle cx="355" cy="62" r="1"/><circle cx="221" cy="67" r=".9"/><circle cx="331" cy="25" r=".9"/></g>
+ <circle fill="#fff0bd" cx="307" cy="97" r="31"/>
+ <path fill="#b2677e" d="M0 145Q75 69 159 117T306 123T400 81V200H0"/>
+ <path fill="#75466c" d="M0 96Q83 67 175 117T311 150T400 113V200H0"/>
+ <path fill="#443253" d="M0 169Q89 116 191 151T400 128V200H0"/>
+ <path fill="#292039" d="M0 116Q99 115 184 163T400 158V200H0"/></svg>`;
 function dial(name,value,color){
  const strain=name==='Strain',v=value==null?0:value/(strain?21:100);
- return button(`<div class="face"><svg viewBox="0 0 112 112" fill="none" stroke-width="10">
- <circle cx="56" cy="56" r="49" stroke="#ffffff19"/>
- <circle cx="56" cy="56" r="49" pathLength="100" stroke="${color}" stroke-dasharray="${100*v} 100" transform="rotate(-90 56 56)"/></svg>
- <b>${value==null?(name==='Recovery'&&needsRating(todayRow())?'<span style="font-size:14px;letter-spacing:0">Rate</span>':'—'):strain?value.toFixed(1):value+(name==='Recovery'?'':'<small>%</small>')}</b></div><span>${name}</span>`,`data-tab="${name}"`,'dial');
+ return button(`<span>${icon(name,17)}${name}</span><b>${value==null?'—':strain?value.toFixed(1):value+'%'}</b>
+ <svg viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke-width="5"><circle cx="22" cy="22" r="18" stroke="#ffffff18"/>
+ <circle cx="22" cy="22" r="18" pathLength="100" stroke="currentColor" stroke-linecap="${v?'round':'butt'}" stroke-dasharray="${100*v} 100" transform="rotate(-90 22 22)"/></svg>`,`data-tab="${name}" style="--tone:${color}"`,'dial');
+}
+function weekly(r,sleep){
+ const items=Array.from({length:7},(_,i)=>{
+  const d=dateBefore(r.d,6-i),row=rows.find(x=>x.d===d);
+  const v=!row?null:sleep?row.minutes:needsRating(row)?null:entry(d).trial?.pair?.score??recovery(row).score;
+  return {d,v,label:finite(v)?sleep?duration(v):v+' / 100':'No reading'};
+ });
+ const max=sleep?Math.max(book.goal,...items.map(x=>x.v||0)):100;
+ return `<section class="card weekly" style="--tone:${sleep?'#c7b5ff':'#ffb288'}"><div class="flex"><strong>${sleep?'Time asleep':'Recovery'}</strong><small>7 days</small></div>
+ <output aria-live="polite">${shortDate(r.d)} · ${items[6].label}</output>
+ <div class="bars">${items.map(({d,v,label},i)=>button(`<i style="height:${finite(v)?Math.max(3,72*v/max):0}px"></i>${new Date(d+'T12:00').toLocaleDateString('en',{weekday:'narrow'})}`,`data-point="${shortDate(d)} · ${label}" aria-label="${shortDate(d)}, ${label}" aria-pressed="${i===6}"`)).join('')}</div></section>`;
 }
 function activity(logo,color,title,info,value,action){
  return button(`<i style="color:${color}">${icon(logo,20)}</i><span>${title}<small>${info}</small></span><b>${value}</b>${arrow}`,action,'activity');
 }
 function activities(r){
- const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#21b5ff',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
+ const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#ffad80',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
  for(const [i,w] of r.exercise.entries()){
    if(!(w.end>w.t)||(current().workouts||[]).some(log=>matchesFitbit(r.d,w,log)))continue;
    const logo=detectedSport(w.label)==='Strength'?'Strength':'cardio';
    workouts.push({time:clock(w.t),html:activity(logo,'#8be8d2',esc(w.label),clock(w.t)+' · Fitbit · Rate effort',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
  }
- if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#bedfff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
+ if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#c5b4ff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
  return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||
    link('Log a workout','Strength','data-work="new"')+link('Log sleep','Sleep','data-open="manualSleep"');
 }
@@ -66,21 +88,25 @@ function home(r){
  const rec=needsRating(r)?null:(current().trial?.pair?.score??estimate.score),load=loadScore(r.d),stress=current().check?.stress;
  const building=!data.sample&&!data.manual&&!current().trial?.pair&&(estimate.count<MIN_NIGHTS||estimate.recentCount<MIN_RECENT);
  const seen=vitals.filter(id=>finite(r[id])).length;
- const color=rec==null?'#777':rec>=67?'#14e785':rec>=34?'#ffdb57':'#ff637a';
+
+ const status=needsRating(r)?'Rate your morning':rec==null?'Recovery pending':rec>=67?'High recovery':rec>=34?'Moderate recovery':'Low recovery';
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
- const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#1bdcba'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
+ const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
  return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
- <div class="dials">${dial('Sleep',goalPct(r),'#bddfff')}${dial('Recovery',rec,color)}${dial('Strain',load.score,'#16a8ff')}</div>
+ <button class="summary-link" data-tab="Recovery">${horizon}
+ <span>${icon('Recovery',18)} Recovery ${arrow}</span><b>${rec??'—'}</b>
+ <strong>${status}</strong><small>${data.sample?'Sample · ':''}Experimental score</small></button>
+ <div class="dials">${dial('Sleep',goalPct(r),'#c5b4ff')}${dial('Strain',load.score,'#ffad80')}</div>
  ${building?baselineProgress(estimate,true):''}
  <div class="monitors">
- ${button(`<span>Health monitor ${arrow}</span><div><strong>${seen}<small> / 5</small></strong><i class="healthicon">${icon('Health',26)}</i></div><small>Metrics recorded</small>`,'data-tab="Health"','panel')}
- ${button(`<span>Stress monitor ${arrow}</span><div><strong>${stressText}</strong>${gauge}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
+ ${button(`<span>Vitals ${arrow}</span><div><strong>${seen}<small> / 5</small></strong><i class="healthicon">${icon('Health',26)}</i></div><small>Metrics recorded</small>`,'data-tab="Health"','panel')}
+ ${button(`<span>Stress ${arrow}</span><div><strong>${stressText}</strong>${stress?gauge:icon('add')}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
  </div>
- <div class="subhead"><h2>My Day</h2>${button(icon('add',16)+' Activity','data-work="new"','pill')}</div>
+ <div class="subhead"><h2>Activity</h2>${button(icon('add',16)+' Log','data-work="new"','pill')}</div>
  <section class="card feed">${activities(r)}</section>
  <button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
  <div class="times"><div>${icon('Sleep',19)}<b>${plan()}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
- <div class="dayfoot">${data.sample?'Sample data · ':''}Experimental scores · Tap a dial for details</div>`;
+`;
 }
 function health(r){
  const prior=recent(r.d,8).slice(0,-1);
@@ -94,7 +120,7 @@ function sleepView(r){
  const nights=recent(r.d).filter(x=>finite(x.minutes));
  const gap=nights.reduce((n,x)=>n+Math.max(0,book.goal-x.minutes),0);
  const manual=(!r.sleep||r.sleep.manual)?link(r.sleep?'Edit manual sleep':'Log sleep','Sleep','data-open="manualSleep"'):'';
- return section('Sleep goal',item('Time asleep',duration(r.minutes))+item('Goal reached',formatScore(goalPct(r)))+item('Shortfall · '+nights.length+' nights',nights.length?duration(gap):'—')+manual+link('Schedule','clock','data-open="plan"',duration(book.goal))+'<p>Sleep is time asleep divided by your goal, capped at 100%. Shortfall counts missed minutes over the last seven days.</p>')+(r.sleep&&!r.sleep.manual?sleepCard(r.sleep):'')+(data.manual?'':plotCard(r));
+ return weekly(r,true)+section('Sleep goal',item('Time asleep',duration(r.minutes))+item('Goal reached',formatScore(goalPct(r)))+item('Shortfall · '+nights.length+' nights',nights.length?duration(gap):'—')+manual+link('Schedule','clock','data-open="plan"',duration(book.goal))+'<p>Sleep is time asleep divided by your goal, capped at 100%. Shortfall counts missed minutes over the last seven days.</p>')+(r.sleep&&!r.sleep.manual?sleepCard(r.sleep):'')+(data.manual?'':plotCard(r));
 }
 function needsRating(row){
  return !data.sample&&row.d===day(Date.now())&&!entry(row.d).trial;
@@ -131,7 +157,7 @@ function recoveryView(r){
    <p>${data.sample?'Simulated readings. ':''}Points relative to a starting value of 65. A higher score suggests better recovery. It cannot certify readiness to train.</p>
    ${item('HRV',plus(a.h))}${item('Resting heart rate',plus(a.r))}${item('Sleep vs goal',plus(a.sleep))}`:
    progress+`<p>${a.problem}</p>`+(building?help:'')+guide;
- return (test?section('Personal test',morning+muscleLink()+compareLink()):'')+
+ return weekly(r,false)+(test?section('Personal test',morning+muscleLink()+compareLink()):'')+
    (test&&data.manual?'<p>Import the snapshot again for the individual readings.</p>':section('Tempo R2 · current estimate',details))+
    (!test?section('Personal test',morning+muscleLink()+compareLink()):'')+
    (test&&data.manual?'':
@@ -231,13 +257,13 @@ const views={Friends:friendsPage,Muscles:muscleView,Validation:validationView,Ho
 let back=[];
 function render(){
  const r=todayRow(),date=r.d===day(Date.now())?'Today':shortDate(r.d);
- const head=tab==='Home'?'<em>TEMPO</em>':button(icon('left',22)+ ' Back','data-back','back');
+ const head=tab==='Home'?'<em>'+tempoMark+'Tempo</em>':button(icon('left',22)+ ' Back','data-back','back');
  el('top').innerHTML=`${head}<div class="daynav">${button(icon('left',17),'data-move="-1" aria-label="Previous date" '+(pos===0?'disabled':''))}
  ${button(date,'data-open="dates"','date')}${button(icon('chevron',17),'data-move="1" aria-label="Next date" '+(pos===rows.length-1?'disabled':''))}</div>
  <button id="mode" data-open="source" class="${data.sample?'':'real'}">${data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported'}</button>`;
  const active=['Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
  el('nav').innerHTML=['Home','Health','add','Friends','More'].map(n=>n==='add'?button(icon('add',25),'data-open="add" aria-label="Quick add"','plus'):button(icon(n,22)+n,`data-tab="${n}" aria-pressed="${n===active}"`,n===active?'selected':'')).join('');
- if(tab==='Friends')el('top').querySelector('.daynav').innerHTML='<span class="socialheading">TEMPO</span>';
+ if(tab==='Friends')el('top').querySelector('.daynav').innerHTML='<span class="socialheading">Tempo</span>';
  else resetFriendView();
  el('main').innerHTML=(saveWarning?'<p role="alert">'+saveWarning+'</p>':'')+(tab==='Home'?'':`<h1>${tab}</h1>`)+views[tab](r);
  globalThis.tempoSync?.paint();globalThis.tempoFit?.paint();
@@ -270,7 +296,7 @@ function setLine(s={}){
  const opts=choices.map(([value,label])=>'<option value="'+value+'" '+(s.rir===value?'selected':'')+'>'+label+'</option>').join('');
  return '<div class="setrow">'+field('lift','Exercise',s.lift,'list="exerciseNames" autocomplete="off" maxlength="48" required pattern=".*\\S.*"')+
  qty('kg','kg',s.kg,1500,0,.01)+qty('reps','Reps',s.reps,1000,1)+
- '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+'<small class="targetline"></small></div>';
+ '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+'<small class="targetline"></small><small class="past-set"></small></div>';
 }
 const sports=['Strength','Running','Cycling','Walking','Swimming','Other cardio'];
 function detectedSport(label){
@@ -327,23 +353,26 @@ function workout(id,imported){
  const edit=id!=='new';
  const options=sports.map(n=>`<option ${n===w.type?'selected':''}>${n}</option>`).join('');
  show((edit?'Edit':'Log')+' activity · '+shortDate(todayRow().d),sampleNote()+`<form id="workout" data-index="${id}">
- <label>Activity<select name="type">${options}</select></label>
+ <div class="sport-head"><strong>Activity</strong>${button('Show all','data-expand-sports','ftext')}<select aria-label="Activity" name="type">${options}</select></div>${sportTiles()}
  <div class="two">${field('time','Start',w.time,'type="time" required') }${qty('mins','Minutes',w.mins,1440,1)}</div>
- ${qty('effort','Perceived effort · 1 easy to 10 maximal',w.effort,10,1)}
+ <div class="effort-step">${button('−','data-effort-step="-1" aria-label="Decrease effort"')}${qty('effort','Effort · 1–10',w.effort,10,1)}${button('+','data-effort-step="1" aria-label="Increase effort"')}</div>
  <div id="weights">
- <label class="habit">Performance comparison<select name="skipPerformance"><option value="no">Normal</option><option value="yes" ${w.skipPerformance?'selected':''}>Deload / skip</option></select></label>
- <p>Skip planned light days or changes in equipment or technique. The working sets still count toward muscle load.</p>
- <p>RIR is how many more reps you could do. For comparisons, log 0–3 RIR or use Auto at effort 7 or higher. Choose Warm-up to exclude a set from recovery.</p>
  <datalist id="exerciseNames">${[...new Set([...suggestions,...Object.keys(book.targets||{})])].map(name=>'<option value="'+esc(name)+'"></option>').join('')}</datalist>
+ <div class="flex lift-head"><strong>Exercises</strong>${button(icon('clock',16)+' Rest 1:30','data-rest','pill')}</div>
  <div id="sets">${(w.sets.length?w.sets:[{}]).map(s=>setLine(s)).join('')}</div>
- ${button('+ Set','data-set','pill')}<p id="previous"></p></div>
+ <div class="two set-tools">${button('Repeat set' ,'data-set','pill')}${button('+ Exercise','data-new-lift','pill')}</div><p id="previous"></p> <label class="habit">Performance comparison<select name="skipPerformance"><option value="no">Normal</option><option value="yes" ${w.skipPerformance?'selected':''}>Deload / skip</option></select></label>
+ <details><summary>How to log working sets</summary><p>Skip planned light days or changes in equipment or technique. The working sets still count toward muscle load.</p>
+ <p>RIR is how many more reps you could do. For comparisons, log 0–3 RIR or use Auto at effort 7 or higher. Choose Warm-up to exclude a set from recovery.</p></details>
+</div>
  <div id="distance">${field('km','Distance in km (optional)',w.km||'','type="number" min="0" max="3000" step="0.01" inputmode="decimal"')}</div>
- ${submit('Save activity',edit)}</form>`);
+ ${submit('Finish workout',edit)}</form>`);
  if(finite(w.fitStart))el('workout').dataset.fitStart=w.fitStart;
  toggleSport();
 }
 function toggleSport(){
- const strength=el('workout').elements.type.value==='Strength';
+ const sport=el('workout').elements.type.value;
+ el('workout').querySelectorAll('[data-sport]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sport===sport)));
+ const strength=sport==='Strength';
  for(const [id,hidden] of [['weights',!strength],['distance',strength]]){
    el(id).hidden=hidden;
    el(id).querySelectorAll('input,select').forEach(n=>n.disabled=hidden);
@@ -354,10 +383,11 @@ function updateVolume(){
  const sets=[...el('sets').children].map(div=>{const [lift,kg,reps]=div.querySelectorAll('input');return {lift:lift.value,kg:+kg.value,reps:+reps.value};});
  for(const div of el('sets').children){
    const name=div.querySelector('input').value.trim(),target=liftTargets(name,book);
+   const prior=name&&previousLift(name,todayRow().d);
+   div.querySelector('.past-set').textContent=prior?'Last · '+prior.sets.map(s=>s.kg+' kg × '+s.reps).join(', '):'';
    div.querySelector('.targetline').textContent=div.querySelector('select').value==='warmup'?'Warm-up excluded':name?(target?muscleCaption(target):'Assign after saving in Muscles → Exercises'):'';
  }
- const last=previousLift(sets.at(-1)?.lift||'',todayRow().d);
- el('previous').textContent='Volume · '+num(volume({sets}))+' kg'+(last?'  |  '+shortDate(last.d)+' · '+last.sets.map(s=>s.kg+' kg × '+s.reps).join(', '):'');
+ el('previous').textContent='Total volume · '+num(volume({sets}))+' kg';
 }
 function meal(id){
  const m=current().meals?.[id]||{food:'',kcal:0,protein:0,water:0};
@@ -425,7 +455,11 @@ document.addEventListener('submit',e=>{
  }else if(f.id==='workout'){
    const weights=v.getAll('kg'),reps=v.getAll('reps'),rir=v.getAll('rir');
    const sets=v.getAll('lift').map((lift,i)=>({lift:lift.trim(),kg:+weights[i],reps:+reps[i],rir:rir[i]}));
-   updateList('workouts',f.dataset.index,{...(f.dataset.fitStart?{fitStart:Number(f.dataset.fitStart)}:{}),type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'});
+   const saved={...(f.dataset.fitStart?{fitStart:Number(f.dataset.fitStart)}:{}),type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'};
+   updateList('workouts',f.dataset.index,saved);
+   finishEdit();
+   if(f.dataset.index==='new')sessionReceipt(saved);
+   return;
  }else if(f.id==='meal'){
    updateList('meals',f.dataset.index,{food:x.food.trim(),kcal:+x.kcal,protein:+x.protein,water:+x.water});
  }
@@ -442,6 +476,31 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');
  if(!b)return;
  const a=b.dataset;
+ if(a.hideReceipt!==undefined){b.closest('.receipt').remove();return;}
+ if(a.rest!==undefined){restTimer(b);return;}
+ if(a.sport){
+   el('workout').elements.type.value=a.sport;
+   toggleSport();
+   el('workout').classList.add('sport-picked');
+   return;
+ }
+ if(a.expandSports!==undefined){el('workout').classList.remove('sport-picked');return;}
+ if(a.point){
+   const chart=b.closest('.weekly');
+   chart.querySelector('output').textContent=a.point;
+   chart.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)));
+   return;
+ }
+ if(a.effortStep){
+   const field=el('workout').elements.effort;
+   field.value=clamp(Number(field.value)+Number(a.effortStep),1,10);
+   return;
+ }
+ if(a.newLift!==undefined){
+   el('sets').insertAdjacentHTML('beforeend',setLine());
+   el('sets').lastElementChild.querySelector('input').focus();
+   updateVolume();return;
+ }
  if(a.skiptrial!==undefined&&needsRating(todayRow())){
    writeDay({trial:{skip:true,at:Date.now(),version:REC_VERSION}});render();return;
  }
@@ -450,9 +509,11 @@ document.addEventListener('click',e=>{
  if(a.set!==undefined){
    const prev=el('sets').lastElementChild.querySelectorAll('input');
    el('sets').insertAdjacentHTML('beforeend',setLine({lift:prev[0].value,kg:prev[1].value,reps:prev[2].value,rir:el('sets').lastElementChild.querySelector('select').value}));
+   el('sets').lastElementChild.querySelector('[name=reps]').focus();
    updateVolume();return;
  }
  if(a.remove!==undefined){
+   b.closest('.setrow').classList.remove('confirm-set');
    if(el('sets').children.length>1)b.closest('.setrow').remove();
    else b.closest('.setrow').querySelectorAll('input,select').forEach(n=>n.value='');
    updateVolume();return;
@@ -499,3 +560,62 @@ el('file').onchange=async e=>{
 let startPersonal=!!tempoAccount;
 try{startPersonal=tempoAccount?localStorage.getItem(modeKey)!=='sample':localStorage.getItem(modeKey)==='personal';}catch{}
 setData(startPersonal?personalView():samples());
+
+const sportGlyphs={
+ Running:paths.cardio,
+ Cycling:'M8 17a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0m15 0a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M5 17l4-9 5 9H5m9 0 3-9H9M6 5h4m9 12-3-13h4',
+ Walking:'M13 5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3M5 12l3-4 5-1-2 7 4 3 1 5M12 10l4 3h3M10 15l-2 4-4 2',
+ Swimming:'M2 17q2-2 5 0t5 0 5 0 5 0M2 21q2-2 5 0t5 0 5 0 5 0M4 14l8-6-4-5-4 2M12 8l3 6m5-5a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ 'Other cardio':paths.Health
+};
+Object.assign(paths,sportGlyphs);
+function sportTiles(){
+ const recent=[...new Set(Object.keys(book.days).filter(d=>d<=todayRow().d).sort().reverse().flatMap(d=>(entry(d).workouts||[]).map(w=>w.type)))].filter(t=>sports.includes(t)).slice(0,2);
+ return '<div class="sport-grid">'+[...new Set([...recent,...sports])].map(t=>button(icon(t,24)+'<span>'+t+'</span>'+(recent.includes(t)?'<i aria-label="Recent">•</i>':''),'data-sport="'+t+'"')).join('')+'</div>';
+}
+function restTimer(b){
+ const until=Date.now()+90000;
+ if(b.dataset.running){delete b.dataset.running;b.textContent='Rest 1:30';return;}
+ b.dataset.running=String(until);
+ const tick=()=>{
+  if(!b.isConnected||!sheet.open||b.dataset.running!==String(until))return;
+  const left=Math.ceil((until-Date.now())/1000);
+  if(left<=0){b.textContent='Rest done';delete b.dataset.running;return;}
+  b.textContent='Stop '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  setTimeout(tick,500);
+ };
+ tick();
+}
+function sessionReceipt(w){
+ const work=w.sets.filter(s=>s.rir!=='warmup');
+ const muscles=[...new Set(work.map(s=>liftTargets(s.lift,book)).filter(Boolean).map(muscleCaption))];
+ const best=new Map();
+ for(const set of work){
+  const k=set.lift.toLowerCase();
+  if(!best.has(k)||set.kg>best.get(k).kg)best.set(k,set);
+ }
+ const history=Object.keys(book.days).filter(d=>d<todayRow().d).flatMap(d=>(entry(d).workouts||[]).flatMap(x=>x.sets||[]));
+ const records=[...best.values()].filter(s=>{
+  const past=history.filter(x=>x.rir!=='warmup'&&x.lift.toLowerCase()===s.lift.toLowerCase());
+  return past.length&&past.every(x=>x.kg<s.kg);
+ });
+ const receipt=document.createElement('section');
+ receipt.className='card receipt';
+ receipt.setAttribute('role','status');
+ receipt.innerHTML=`<div class="flex"><b>${data.sample?'Sample · ':''}${esc(w.type)} saved</b>${button(icon('close'),'data-hide-receipt aria-label="Dismiss summary"')}</div>
+ <p>${duration(w.mins)} · Effort ${w.effort}/10 · Session load ${num(w.effort*w.mins)}</p>
+ ${w.sets.length?`<strong>${num(volume(w))} kg · ${work.length} working sets</strong><p>${esc(muscles.join(' · '))}</p>${records.map(s=>'<p>New heaviest lift · '+esc(s.lift)+' '+num(s.kg)+' kg</p>').join('')}${button('Muscle recovery '+arrow,'data-tab="Muscles"','pill')}`:w.km?num(w.km)+' km':''}`;
+ el('main').prepend(receipt);
+ window.scrollTo(0,0);
+}
+let swipeStart;
+sheet.addEventListener('touchstart',e=>{
+ const row=e.target.closest('.setrow'),touch=e.touches[0];
+ swipeStart=row&&e.touches.length===1?{row,x:touch.clientX,y:touch.clientY}:null;
+},{passive:true});
+sheet.addEventListener('touchend',e=>{
+ const t=e.changedTouches[0],start=swipeStart;swipeStart=null;
+ if(!start||Math.abs(start.y-t.clientY)>35)return;
+ if(start.x-t.clientX>65)start.row.classList.add('confirm-set');
+ if(t.clientX-start.x>30)start.row.classList.remove('confirm-set');
+},{passive:true});
