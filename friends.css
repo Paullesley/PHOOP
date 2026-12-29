@@ -1,0 +1,47 @@
+.socialheading{letter-spacing:2px;font-weight:750;font-size:12px}
+.socialdemo,.friendrequest,.selfbutton,.fstats,.sharecheck,.fpreview,.fchart,.fchips,.ftext{display:flex;align-items:center}
+.socialdemo{justify-content:space-between;color:#f5d694;font-size:12px;margin:-9px 0 16px;min-height:24px}
+.socialdemo button{font-weight:600;border-bottom:1px solid}
+.friendtoolbar{margin-bottom:12px}
+.portrait{display:grid;place-items:center;min-width:39px;height:39px;border-radius:50%;font-weight:650;font-size:15px;background:#233d50;color:#badfff}
+.selfbutton{font-size:14px;gap:10px;min-width:0}
+.selfbutton span+span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friendtoolbar .pill{flex-shrink:0;color:#0c1720;background:#bee3ff;min-height:40px}
+.friendrequest{gap:10px;flex-wrap:wrap}
+.friendrequest b{flex:1;overflow-wrap:anywhere}
+.friendrequest+.friendrequest{margin-top:14px}
+.fwho{flex:1;overflow-wrap:anywhere;font-size:17px}
+.fwho small{display:block;margin-top:3px}
+.friendcard:nth-of-type(even) .portrait{background:#173b34;color:#83f6c7}
+.fstats{border-top:1px solid #ffffff12;padding-top:13px;margin-top:12px;gap:6px}
+.fstats div{flex:1;min-width:0}
+.fstats b{display:block;font-size:20px;font-weight:620;letter-spacing:-.6px}
+.fstats small{font-size:11px}
+.ftext{font-size:13px;color:#b8dffc;min-height:40px}
+.fchips{flex-wrap:wrap;gap:5px;margin:15px 0}
+.fchips button{border-radius:15px;background:#ffffff09;padding:7px 11px;font-size:12px}
+.fchips .active{background:#bee3ff;color:#09151c}
+.fchart{gap:4px;justify-content:space-around;align-items:end;margin:14px 0}
+.fchart>div{text-align:center;flex:1;min-width:0}
+.fchart>div>div{height:90px;display:flex;flex-direction:column;justify-content:end;margin:5px auto;max-width:24px}
+.fchart small{font-size:10px;overflow-wrap:anywhere}
+.fchart i{background:#5cc5ff;border-radius:5px 5px 0 0}
+.fchart-30{gap:2px;margin-bottom:4px}
+.fchart-30>div>div{height:76px;max-width:none;margin:0}
+.fchart-30 i{border-radius:3px 3px 0 0}
+.faxis{display:flex;justify-content:space-between;color:var(--soft);font-size:10px;margin-bottom:10px}
+.frange{display:flex;gap:6px;margin:12px 0 2px}
+.frange button{border-radius:14px;background:#ffffff09;padding:6px 12px;font-size:12px;color:#d6e0e8}
+.frange .active{background:#233d50;color:#badfff;font-weight:600}
+.social-error{color:#ffb1a3!important;overflow-wrap:anywhere}
+.invitevalue{font-family:Consolas,monospace;text-align:center;user-select:all;letter-spacing:1px;padding:16px 0;font-size:19px;background:#ffffff08;border-radius:8px}
+.sharecheck,.shareauto{gap:10px;margin:0;min-height:48px;color:white}
+.shareauto{display:flex;align-items:center;border-top:1px solid #ffffff16;margin-top:8px;padding-top:10px;font-size:14px}
+.sharecheck small{margin-left:auto}
+.sharecheck input,.shareauto input{appearance:auto;min-height:0;width:20px;height:20px;margin:0;accent-color:#78d7ff}
+.fauto{color:#83f6c7;font-size:12px;font-weight:600;margin-left:8px;white-space:nowrap}
+.fpreview{gap:6px;flex-wrap:wrap}
+.fpreview span{font-size:11px;padding:6px 8px;border-radius:6px;background:#ffffff08;color:var(--soft)}
+.fpreview b{display:block;color:white;font-size:13px}
+#sheet h2,#sheet .primary{overflow-wrap:anywhere}
+@media(max-width:365px){.friendrequest{gap:6px}.friendrequest .pill{padding:7px 9px}.fstats b{font-size:17px}.fchart small{font-size:9px}}

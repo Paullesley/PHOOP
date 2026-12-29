@@ -1,0 +1,37 @@
+.signin{color-scheme:dark;margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;background:radial-gradient(ellipse 450px 460px at 50% 15%,#1b313e,transparent),#0d1218;color:#f5f9fc;font:16px/1.5 "Proxima Nova",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+.signin main{width:min(calc(100% - 48px),366px);padding:36px 0;box-sizing:border-box}
+.signin .wordmark{text-align:center;letter-spacing:5px;font-weight:850;font-size:17px;font-style:italic}
+.signin .mark{display:block;margin:clamp(24px,6vh,64px) auto 32px;width:clamp(104px,19vh,156px)}
+.signin h1{font-size:30px;letter-spacing:-1px;line-height:1.2;margin:0;text-align:center}
+.signin p{color:#a9b9c6;text-align:center;margin:9px auto 28px;font-size:15px}
+.signin label{display:block;font-size:13px;font-weight:600;margin:0 0 8px;color:#d6e0e8}
+.signin input,.signin textarea,#sheet .group-code{box-sizing:border-box;width:100%;padding:15px 16px;background:#161e26;border:1px solid #364350;border-radius:14px;color:inherit;font:inherit;outline-color:#9bd9ff}
+.signin textarea,#sheet .group-code{font:15px/1.45 ui-monospace,monospace;resize:none;overflow-wrap:anywhere}
+.signin button{display:block;border:0;margin:14px 0 0;border-radius:32px;background:#a7ddff;color:#091621;width:100%;padding:15px;font:inherit;font-weight:700;cursor:pointer}
+.signin button:disabled{opacity:.55}
+.signin .copyKey{background:#253341;color:#bde5ff}
+.signin [role=alert]{color:#ffa996;margin-bottom:0}
+.signin .foot{display:flex;align-items:center;justify-content:center;gap:10px;margin:36px auto 0;color:#899eae;font-size:13px}
+.signin .foot i{width:3px;height:3px;border-radius:50%;background:#899eae}
+.group-member{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #ffffff12;padding:13px 0}
+.group-member span{overflow-wrap:anywhere}
+.group-member button{color:#ffb1a9;flex:none}
+#sheet .group-code{margin:10px 0;display:block}
+#sheet .group-problem{color:#ffb1a9}
+#syncNotice{display:block;margin:18px auto 0;color:var(--accent);font-size:14px;padding:10px 0}
+[data-sync-state]{color:var(--accent)}
+.sync-diff,.sync-file{border-bottom:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.sync-file{display:flex;gap:12px;align-items:center}
+.sync-file .listrow{font-size:14px}
+.sync-file .ftext{flex:none}
+.sync-line{margin-top:4px;font-weight:600}
+.signin a,#sheet a{color:#a7ddff}
+.signin .privacy{width:min(calc(100% - 40px),600px)}
+.privacy h1{margin:36px 0 15px;text-align:left}
+.privacy h2{font-size:20px}
+.signin .privacy p{text-align:left}
+[data-fit-status],.fitstatus{color:var(--accent)}
+#fitNote{display:block;margin:14px auto;color:var(--accent);font-size:14px;padding:6px 0}
+.signin .saved-key{display:flex;align-items:center;gap:12px;margin:18px 0;min-height:44px;font-size:15px}
+.signin .saved-key input{width:22px;height:22px;flex:none;accent-color:#80edbb}
+.signin .mark{border-radius:26%;box-shadow:0 10px 40px #07111c66}

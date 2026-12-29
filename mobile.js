@@ -1,0 +1,425 @@
+'use strict';
+const paths={
+ Friends:'M15 21v-2c0-5-13-5-13 0v2M8.5 12a4 4 0 1 1 0-8 4 4 0 1 1 0 8M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5v1',
+ Home:'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
+ Health:'M3 12h4l3-8 4 16 3-8h4 M3 6V3h3m12 0h3v3M3 18v3h3m12 0h3v-3',
+ Journal:'M5 4a2 2 0 0 1 2-2h12v20H7a2 2 0 0 1-2-2z M9 2v20M12 7h4m-4 4h3',
+ More:'M4 6h16M4 12h16M4 18h16',
+ add:'M5 12h14M12 5v14',close:'M5 5l14 14M19 5 5 19',
+ Sleep:'M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z',
+ Recovery:'M12 21 3.5 12.4c-6-7 3.2-13.2 8.5-6.7 5.3-6.5 14.5-.3 8.5 6.7Z M3 12h5l2-3 3 6 2-3h6',
+ Strain:'M13 2 4 14h7l-1 8 10-13h-8z',
+ Strength:'M4 6v12M7 4v16M17 4v16M20 6v12M7 12h10m-16 0h3m16 0h3',
+ cardio:'M14 4a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0M5 11l3-4 5 1 3 4h4m-7-4-4 6 5 2v5M9 14l-3 5H2',
+ fork:'M4 3v5q0 4 6 2V3M7 3v18M19 3v18m0-18q-5 0-5 11h5',
+ chart:'M3 3v18h18M6 15l5-6 4 3 6-8',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+ import:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ chevron:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',down:'m6 9 6 6 6-6',
+ tick:'M4 12l5 5L20 6', sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2'
+};
+const icon=(name,size=21)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`;
+const arrow=icon('chevron',16),sheet=el('sheet'),modal=el('importer');
+const button=(text,action,cls='')=>`<button type="button" class="${cls}" ${action}>${text}</button>`;
+const link=(name,logo,action,extra='')=>button(`${icon(logo)}<span>${name}</span><small>${extra}</small>${arrow}`,action,'listrow');
+const item=(name,value)=>`<div class="pair"><span>${name}</span><strong>${value}</strong></div>`;
+const section=(name,content)=>`<h3>${name}</h3><section class="card">${content}</section>`;
+const formatScore=(v,suffix='%')=>v==null?'—':num(v)+suffix;
+const fields={energy:'Energy',stress:'Stress',focus:'Focus',mood:'Mood',soreness:'Soreness'};
+const habits={late:'Late meal',caffeine:'Caffeine after 2 pm',alcohol:'Alcohol',creatine:'Creatine'};
+const vitals=[RHR,NIGHT,BREATH,'oxygen',TEMP];
+const sampleNote=()=>data.sample?'<p class="hint">Sample mode · Edits reset on reload. Choose Personal to keep your own entries.</p>':'';
+function dial(name,value,color){
+ const strain=name==='Strain',v=value==null?0:value/(strain?21:100);
+ return button(`<div class="face"><svg viewBox="0 0 112 112" fill="none" stroke-width="10">
+ <circle cx="56" cy="56" r="49" stroke="#ffffff19"/>
+ <circle cx="56" cy="56" r="49" pathLength="100" stroke="${color}" stroke-dasharray="${100*v} 100" transform="rotate(-90 56 56)"/></svg>
+ <b>${value==null?(name==='Recovery'&&needsRating(todayRow())?'<span style="font-size:14px;letter-spacing:0">Rate</span>':'—'):strain?value.toFixed(1):value+(name==='Recovery'?'':'<small>%</small>')}</b></div><span>${name}</span>`,`data-tab="${name}"`,'dial');
+}
+function activity(logo,color,title,info,value,action){
+ return button(`<i style="color:${color}">${icon(logo,20)}</i><span>${title}<small>${info}</small></span><b>${value}</b>${arrow}`,action,'activity');
+}
+function activities(r){
+ const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#21b5ff',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
+ for(const [i,w] of r.exercise.entries()){
+   workouts.push({time:clock(w.t),html:activity('cardio','#21b5ff',esc(w.label),clock(w.t)+' · Fitbit',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
+ }
+ if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#bedfff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
+ return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||'<p>No activities logged yet. Use + to add one.</p>';
+}
+function home(r){
+ const rec=needsRating(r)?null:(current().trial?.pair?.score??recovery(r).score),load=loadScore(r.d),stress=current().check?.stress;
+ const seen=vitals.filter(id=>finite(r[id])).length;
+ const color=rec==null?'#777':rec>=67?'#14e785':rec>=34?'#ffdb57':'#ff637a';
+ const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
+ const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#1bdcba'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
+ return `<div class="dials">${dial('Sleep',goalPct(r),'#bddfff')}${dial('Recovery',rec,color)}${dial('Strain',load.score,'#16a8ff')}</div>
+ <div class="monitors">
+ ${button(`<span>Health monitor ${arrow}</span><div><strong>${seen}<small> / 5</small></strong><i class="healthicon">${icon('Health',26)}</i></div><small>Metrics recorded</small>`,'data-tab="Health"','panel')}
+ ${button(`<span>Stress monitor ${arrow}</span><div><strong>${stressText}</strong>${gauge}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
+ </div>
+ <div class="subhead"><h2>My Day</h2>${button(icon('add',16)+' Activity','data-work="new"','pill')}</div>
+ <section class="card feed">${activities(r)}</section>
+ <button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
+ <div class="times"><div>${icon('Sleep',19)}<b>${plan()}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
+ <div class="dayfoot">${data.sample?'Sample data · ':''}Experimental scores · Tap a dial for details</div>`;
+}
+function health(r){
+ const prior=recent(r.d,8).slice(0,-1);
+ return `<section class="card"><div class="flex"><h2>Health monitor</h2><small>Prior 7d median</small></div>`+[...vitals,'steps'].map(id=>{
+ const med=median(prior.map(x=>x[id]));
+ return `<div class="vital">${heading(id)}<b>${num(r[id])} <small>${metrics[id][1]}</small></b><small>${num(med)}</small></div>`;
+ }).join('')+`<p>Blood oxygen is the average during the main sleep session. A dash indicates missing data.</p></section>
+ <section class="card">${link('Trends','chart','data-tab="Trends"') }${link('Training history','Strength','data-tab="Training"')}</section>`+plotCard(r);
+}
+function sleepView(r){
+ const nights=recent(r.d).filter(x=>finite(x.minutes));
+ const gap=nights.reduce((n,x)=>n+Math.max(0,book.goal-x.minutes),0);
+ const manual=(!r.sleep||r.sleep.manual)?link(r.sleep?'Edit manual sleep':'Log sleep','Sleep','data-open="manualSleep"'):'';
+ return section('Sleep goal',item('Time asleep',duration(r.minutes))+item('Goal reached',formatScore(goalPct(r)))+item('Shortfall · '+nights.length+' nights',nights.length?duration(gap):'—')+manual+link('Schedule','clock','data-open="plan"',duration(book.goal))+'<p>Sleep is time asleep divided by your goal, capped at 100%. Shortfall counts missed minutes over the last seven days.</p>')+(r.sleep&&!r.sleep.manual?sleepCard(r.sleep):'')+(data.manual?'':plotCard(r));
+}
+function needsRating(row){
+ return !data.sample&&row.d===day(Date.now())&&!entry(row.d).trial;
+}
+const compareLink=()=>link('Is the score useful?','chart','data-tab="Validation"');
+function recoveryView(r){
+ const t=current().trial,live=r.d===day(Date.now())&&!data.sample;
+ const a=recovery(r);
+ if(needsRating(r)){
+   return section('Morning check',`<h2>How recovered do you feel?</h2>
+   <p>Rate yourself before checking any wearable scores. This answer tests Tempo and never enters the calculation.</p>
+   <form id="morning"><fieldset><legend>1 depleted · 3 usual · 5 fully recovered</legend>
+   <div class="ratings">${[1,2,3,4,5].map(n=>`<label><input name="rating" type="radio" value="${n}" required><span>${n}</span></label>`).join('')}</div></fieldset>
+   <p>Save once per wake day. For a match, import within four hours of waking. This saves your rating, the first eligible score, sleep minutes and goal in your browser.</p>
+   <button class="primary">Save morning rating</button></form>
+   ${button('Skip today and show estimate','data-skiptrial','skiptrial')}`)+section('Personal test',muscleLink()+compareLink());
+ }
+ const plus=x=>Math.abs(x)<.05?'0':(x>0?'+':'')+num(x);
+ const test=t?.pair;
+ const paired=test?item('First saved estimate',test.score+' / 100')+'<p>The home dial uses this locked score. Details below reflect the current snapshot.</p>':'';
+ const morning=t&&!t.skip?item('Your morning rating',t.rating+' / 5')+paired+
+   (live&&!test?'<p>Waiting for eligible readings. Import the recovery snapshot within four hours of waking. Late entries stay out of the comparison.</p>':'')+
+   (live&&t.whoop==null&&t.result==null?link('Add WHOOP score','add','data-open="whoop"'):'')+
+   (t.whoop!=null?item('WHOOP',t.whoop+' / 100'):'')+
+   (live&&test&&t.result==null?link('Log benchmark result','Strength','data-open="benchmark"'):'')+
+   (t.result!=null?item('Benchmark',num(t.result)):''):t?.skip?'<p>Today was skipped and is excluded from the comparison.</p>':'';
+ const details=a.score!=null?`<div class="big">${a.score}<small> / 100 · experimental</small></div>
+   <p>${data.sample?'Simulated readings. ':''}Points relative to a starting value of 65. A higher score suggests better recovery. It cannot certify readiness to train.</p>
+   ${item('HRV',plus(a.h))}${item('Resting heart rate',plus(a.r))}${item('Sleep vs goal',plus(a.sleep))}`:
+   `<p>${a.problem}</p><p>Use <code>python capture.py --recovery</code> to include baseline history.</p>`;
+ return (test?section('Personal test',morning+muscleLink()+compareLink()):'')+
+   (test&&data.manual?'<p>Import the snapshot again for the individual readings.</p>':section('Tempo R2 · current estimate',details))+
+   (!test?section('Personal test',morning+muscleLink()+compareLink()):'')+
+   (test&&data.manual?'':
+   section('Input quality',item('Prior qualifying nights',a.count+' / 28')+item('Last 7 nights',a.recentCount+' / 7')+
+    item('HRV intervals this sleep',a.expected?num(a.windows)+' / '+num(a.expected):'—')+
+    item('HRV · current / typical',num(a.hrv)+' / '+num(a.baseH)+' ms')+
+    item('Resting HR · current / typical',num(a.rhr)+' / '+num(a.baseR)+' bpm')+
+    item('Sleep · actual / goal',duration(a.minutes)+' / '+duration(a.goal))+
+    '<p>Requires at least 14 prior nights, four in the past week, and HRV in half the five-minute intervals of each qualifying sleep. These are provisional rules.</p>'))+
+   section('Method',`<p>Tempo compares log HRV and resting heart rate with your prior medians. A typical spread is 1.4826 times the median absolute deviation, with minimums of 0.10 log units and 3 bpm. Each spread adds 10 points for higher HRV or 8 for lower resting heart rate. The reverse subtracts points. Both changes stop at two spreads.</p>
+   <p>Each 10% shortfall from your sleep goal costs 5 points. The result is rounded and limited to 0–100. A saved test uses the first eligible estimate even if the live inputs later change.</p>`);
+}
+function validationView(){
+ if(data.sample)return section('Personal test','<p>Demo scores are excluded. Start a personal log and tap Recovery on waking to record how you feel before looking at scores.</p>'+button('Open personal log','data-open="personal"','primary'));
+ const list=trialRows(book),rated=Object.values(book.days).filter(x=>x.trial?.version===REC_VERSION&&x.trial.rating).length;
+ function report(label,field){
+   const {all,both}=trialStats(list,field);
+   const fmt=x=>x==null?'—':num(x)+'%';
+   const numbers=(stats,paired=false)=>item('Matched days',stats.n)+
+    (stats.n<10||stats.distinct<2?'<p>Waiting for 10 matched days with varied outcomes. This is a display minimum only.</p>':
+     item('Tempo · ordering agreement',fmt(stats.tempo))+
+     item(paired?'WHOOP':'Sleep duration',fmt(paired?stats.whoop:stats.sleep))+
+     (field==='rating'?item('Tempo high when you felt low',stats.misses+' of '+stats.low)+(paired?item('WHOOP high when you felt low',stats.whoopMisses+' of '+stats.low):''):''));
+   return section(label,numbers(all)+`<h3>Same days with WHOOP</h3>`+(both.n?numbers(both,true):'<p>No paired WHOOP scores yet.</p>'));
+ }
+ return section('Tempo R2 · all dates',item('Morning ratings',rated)+item('Matched to a score',list.length)+
+  '<p>If you felt better on one day than another, which score ranked those days correctly? Equal ratings are excluded. Tied scores count half. Chance is about 50%. This measures ordering, not percent accuracy.</p>'+
+  '<p>“High when you felt low” counts scores of 67 or above on days you rated 1 or 2 out of 5. Small samples can mislead. Look for repeatable differences across weeks.</p>')+
+  report('Morning readiness','rating')+
+  (book.benchmark?`<p>${esc(book.benchmark)}</p>`+report('Workout performance','result'):section('Workout performance','<p>After saving a matched morning, open Recovery again to record one consistent, higher-is-better benchmark. Use the same test and units each time.</p>'))+
+  (list.length?section('Last 10 matched days',list.slice(-10).reverse().map(x=>item(shortDate(x.d)+' · '+x.rating+'/5',x.score+' pts · '+duration(x.minutes))).join('')):'');
+}
+function trialDialog(name){
+ const t=current().trial;
+ if(!t||t.skip||todayRow().d!==day(Date.now()))return;
+ if(name==='whoop')show('WHOOP comparison',`<form id="whoop"><p>Use the actual same-morning score only if you rated yourself first. Enter it before your workout. Once saved it cannot be revised.</p>${qty('value','WHOOP recovery (0–100)','',100,0)}<button class="primary">Save WHOOP score</button></form>`);
+ if(name==='benchmark'&&t.pair)show('Repeatable benchmark',`<form id="benchmark">
+ <p>Only enter a result from after this morning’s saved estimate. Use your usual test under comparable conditions. Higher numbers must mean better performance.</p>
+ ${book.benchmark?'<p>'+esc(book.benchmark)+'</p>':field('protocol','Fixed test and units','','required maxlength="100" placeholder="Same bike, 10 min at usual effort, watts"')}
+ ${qty('value','Result','',1000000,0,.01)}
+ <p>The test definition and today’s result are saved once for consistent comparisons.</p>
+ <button class="primary">Save result</button></form>`);
+}
+function trialSubmit(id,x){
+ if(todayRow().d!==day(Date.now())||data.sample)return;
+ const t=current().trial;
+ if(id==='morning'&&!t){
+   writeDay({trial:{rating:Number(x.rating),at:Date.now(),version:REC_VERSION}});
+   pairToday();
+ }else if(id==='whoop'&&t&&!t.skip&&t.whoop==null&&t.result==null){
+   writeDay({trial:{...t,whoop:Number(x.value),whoopAt:Date.now()}});
+ }else if(id==='benchmark'&&t?.pair&&t.result==null){
+   if(!book.benchmark&&!x.protocol?.trim())return;
+   book.benchmark ||= x.protocol.trim();
+   writeDay({trial:{...t,result:Number(x.value),resultAt:Date.now()}});
+ }
+ finishEdit();window.scrollTo(0,0);
+}
+function strainView(r){
+ const a=loadScore(r.d);
+ return section('Training strain',`<div class="big">${formatScore(a.score,'')} <small>/ 21</small></div><p>Experimental estimate from manually logged sessions. Imported activities need an effort rating before they count.</p>
+ ${item('Session load',num(a.load))}${item('Last 7 days · total load',num(recent(r.d).reduce((n,x)=>n+loadScore(x.d).load,0)))}
+ <p>Session load is minutes × perceived effort (1–10), summed for the day. Strain = 21 × (1 − exp(−load / 420)). This custom scale does not measure all-day cardiovascular strain.</p>`)+section('Sessions',muscleLink()+activities({...r,sleep:null})+link('Log activity','add','data-work="new"')+link('View history','chart','data-tab="Training"'));
+}
+function training(r){
+ const list=Object.keys(book.days).filter(d=>d<=r.d).sort().reverse().flatMap(d=>(entry(d).workouts||[]).map((w,i)=>({...w,d,i})));
+ const week=list.filter(w=>Date.parse(r.d)-Date.parse(w.d)<7*86400000);
+ return section('Last 7 days',muscleLink()+item('Workouts',week.length)+item('Strength volume',num(week.reduce((a,w)=>a+volume(w),0))+' kg')+item('Cardio time',duration(week.filter(w=>w.type!=='Strength').reduce((n,w)=>n+w.mins,0)))+item('Distance',num(week.reduce((a,w)=>a+(w.km||0),0))+' km')+link('Log activity','add','data-work="new"'))+
+ section('Manual sessions',list.map(w=>activity(w.type==='Strength'?'Strength':'cardio', '#32b6ff',esc(w.type),shortDate(w.d)+' · '+duration(w.mins),w.type==='Strength'?num(volume(w))+' kg':pace(w)||w.effort+'/10',`data-work="${w.i}" data-day="${w.d}"`)).join('')||'<p>No entries yet.</p>');
+}
+function journal(r){
+ const check=current().check||{};
+ const ratings=Object.entries(fields).map(([k,name])=>`<fieldset><legend>${name}</legend><div class="ratings">${[1,2,3,4,5].map(n=>`<label><input type="radio" name="${k}" value="${n}" ${check[k]===n?'checked':''}><span>${n}</span></label>`).join('')}</div></fieldset>`).join('');
+ const tags=Object.entries(habits).map(([k,name])=>`<label class="habit">${name}<select name="${k}">${['','Yes','No'].map(x=>`<option value="${x}" ${check[k]===x?'selected':''}>${x||'—'}</option>`).join('')}</select></label>`).join('');
+ return sampleNote()+`<form id="journal"><section class="card"><div class="flex"><h2>Daily check-in</h2><small>1 low · 5 high</small></div>${ratings}</section>
+ <section class="card"><h2>Habits</h2>${tags}<label>Notes<textarea maxlength="1200" name="notes" placeholder="What stood out today?">${esc(check.notes||'')}</textarea></label></section>
+ <button class="primary">Save check-in</button></form>`+section('Daily log',link('Nutrition','fork','data-tab="Nutrition"',num(mealTotal('protein'))+' g protein')+link('Habit insights','chart','data-tab="Insights"'));
+}
+function insights(r){
+ return '<p>Compare the following day’s energy on a 1–5 scale, grouped by what you logged the day before. At least three examples per group are needed. Associations do not establish cause.</p>'+Object.entries(habits).map(([key,name])=>{
+  const {Yes,No}=habitGroups(key,r.d);
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const enough=Yes.length>=3&&No.length>=3;
+  return section(name,item('Yes · '+Yes.length+' days',enough?num(avg(Yes))+' / 5':'—')+item('No · '+No.length+' days',enough?num(avg(No))+' / 5':'—')+(enough?'':'<p>Keep logging this habit and next-day energy.</p>'));
+ }).join('');
+}
+function nutrition(){
+ return section('Daily totals',item('Energy',num(mealTotal('kcal'))+' kcal')+item('Protein',num(mealTotal('protein'))+' g')+item('Water',num(mealTotal('water'))+' ml'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
+}
+function more(){
+ return section('My data',(tempoAccount?'<button class="listrow" data-fit="open"><span>Fitbit</span><small data-fit-status>Connect</small></button><button class="listrow" data-sync="open"><span>Account sync</span><small data-sync-state>Checking…</small></button>':'')+link('Journal','Journal','data-tab="Journal"')+link('Data source','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+link('Data lab','Health','data-tab="Data lab"')+link('Trends','chart','data-tab="Trends"'))+
+ section('Daily tools',muscleLink()+link('Sleep schedule','Sleep','data-open="plan"')+link('Training history','Strength','data-tab="Training"')+link('Nutrition','fork','data-tab="Nutrition"')+link('Habit insights','chart','data-tab="Insights"'))+
+ (tempoAccount?section('Account',`<p>Your Friends profile and shared weeks follow your sign-in. Use your own browser profile on this device.</p>${globalThis.tempoKeyReminder?.()||''}${tempoAccount==='owner'?'<button class="listrow" data-group="list">Manage group</button>':''}<button class="listrow" data-group="logout">Sign out</button>`):'')+
+ section('Privacy',`<p>${tempoAccount?'Manage encrypted backups and saved Fitbit files in Account sync. Clearing this device does not delete your cloud copy.':'Personal entries stay in this browser until you clear them. Snapshots are held in memory only. Clearing browser data can remove your log.'} Exports are unencrypted.</p>${data.sample?link('Start personal log','Journal','data-open="personal"'):link('Export personal log','import','data-open="export"')+link('Clear personal log','close','data-open="clear"')}`);
+}
+const views={Friends:friendsPage,Muscles:muscleView,Validation:validationView,Home:home,Health:health,Sleep:sleepView,Recovery:recoveryView,Strain:strainView,Journal:journal,Training:training,Nutrition:nutrition,Insights:insights,More:more,Trends:trends,'Data lab':lab};
+let back=[];
+function render(){
+ const r=todayRow(),date=r.d===day(Date.now())?'Today':shortDate(r.d);
+ const head=tab==='Home'?'<em>TEMPO</em>':button(icon('left',22)+ ' Back','data-back','back');
+ el('top').innerHTML=`${head}<div class="daynav">${button(icon('left',17),'data-move="-1" aria-label="Previous date" '+(pos===0?'disabled':''))}
+ ${button(date,'data-open="dates"','date')}${button(icon('chevron',17),'data-move="1" aria-label="Next date" '+(pos===rows.length-1?'disabled':''))}</div>
+ <button id="mode" data-open="source" class="${data.sample?'':'real'}">${data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported'}</button>`;
+ const active=['Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
+ el('nav').innerHTML=['Home','Health','add','Friends','More'].map(n=>n==='add'?button(icon('add',25),'data-open="add" aria-label="Quick add"','plus'):button(icon(n,22)+n,`data-tab="${n}" aria-pressed="${n===active}"`,n===active?'selected':'')).join('');
+ if(tab==='Friends')el('top').querySelector('.daynav').innerHTML='<span class="socialheading">TEMPO</span>';
+ else resetFriendView();
+ el('main').innerHTML=(saveWarning?'<p role="alert">'+saveWarning+'</p>':'')+(tab==='Home'?'':`<h1>${tab}</h1>`)+views[tab](r);
+ globalThis.tempoSync?.paint();globalThis.tempoFit?.paint();
+}
+function go(next,root=false){
+ if(root||next==='Home')back=[];
+ else if(next!==tab)back.push(tab);
+ tab=next;render();window.scrollTo(0,0);
+}
+function setData(next){
+ const d=next.dates.map(x=>summary(next,x));
+ rows=d;data=next;pos=d.length-1;fullDay=false;signal=HR;
+ book=data.sample?demoBook(data.dates):personal;
+ muscleTab='map';
+ rows.forEach(applySleep);
+ pairToday();
+ go(data.manual||data.sample?'Home':'Data lab',true);
+}
+function show(title,body){
+ sheet.innerHTML=`<div class="flex"><h2>${title}</h2>${button(icon('close'),'data-dismiss aria-label="Close"')}</div>`+body;
+ if(!sheet.open)sheet.showModal();
+ sheet.scrollTop=0;
+}
+const field=(name,label,value='',attrs='')=>`<label>${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+const qty=(name,label,v,max=10000,min=0,step=1)=>field(name,label,v,`type="number" min="${min}" max="${max}" step="${step}" required inputmode="${step===1?'numeric':'decimal'}"`);
+const submit=(label,edit=false)=>`<button class="primary">${label}</button>`+(edit?button('Delete entry','data-delete','danger'):'');
+function setLine(s={}){
+ const choices=[['','Auto'],['0','0 · Failure'],['1','1'],['2','2'],['3','3'],['4','4+'],['warmup','Warm-up']];
+ const opts=choices.map(([value,label])=>'<option value="'+value+'" '+(s.rir===value?'selected':'')+'>'+label+'</option>').join('');
+ return '<div class="setrow">'+field('lift','Exercise',s.lift,'list="exerciseNames" autocomplete="off" maxlength="48" required pattern=".*\\S.*"')+
+ qty('kg','kg',s.kg,1500,0,.01)+qty('reps','Reps',s.reps,1000,1)+
+ '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+'<small class="targetline"></small></div>';
+}
+const sports=['Strength','Running','Cycling','Walking','Swimming','Other cardio'];
+function workout(id,imported){
+ const w=current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
+ const edit=id!=='new';
+ const options=sports.map(n=>`<option ${n===w.type?'selected':''}>${n}</option>`).join('');
+ show((edit?'Edit':'Log')+' activity · '+shortDate(todayRow().d),sampleNote()+`<form id="workout" data-index="${id}">
+ <label>Activity<select name="type">${options}</select></label>
+ <div class="two">${field('time','Start',w.time,'type="time" required') }${qty('mins','Minutes',w.mins,1440,1)}</div>
+ ${qty('effort','Perceived effort · 1 easy to 10 maximal',w.effort,10,1)}
+ <div id="weights">
+ <label class="habit">Performance comparison<select name="skipPerformance"><option value="no">Normal</option><option value="yes" ${w.skipPerformance?'selected':''}>Deload / skip</option></select></label>
+ <p>Skip planned light days or changes in equipment or technique. The working sets still count toward muscle load.</p>
+ <p>RIR is how many more reps you could do. For comparisons, log 0–3 RIR or use Auto at effort 7 or higher. Choose Warm-up to exclude a set from recovery.</p>
+ <datalist id="exerciseNames">${[...new Set([...suggestions,...Object.keys(book.targets||{})])].map(name=>'<option value="'+esc(name)+'"></option>').join('')}</datalist>
+ <div id="sets">${(w.sets.length?w.sets:[{}]).map(s=>setLine(s)).join('')}</div>
+ ${button('+ Set','data-set','pill')}<p id="previous"></p></div>
+ <div id="distance">${field('km','Distance in km (optional)',w.km||'','type="number" min="0" max="3000" step="0.01" inputmode="decimal"')}</div>
+ ${submit('Save activity',edit)}</form>`);
+ toggleSport();
+}
+function toggleSport(){
+ const strength=el('workout').elements.type.value==='Strength';
+ for(const [id,hidden] of [['weights',!strength],['distance',strength]]){
+   el(id).hidden=hidden;
+   el(id).querySelectorAll('input,select').forEach(n=>n.disabled=hidden);
+ }
+ updateVolume();
+}
+function updateVolume(){
+ const sets=[...el('sets').children].map(div=>{const [lift,kg,reps]=div.querySelectorAll('input');return {lift:lift.value,kg:+kg.value,reps:+reps.value};});
+ for(const div of el('sets').children){
+   const name=div.querySelector('input').value.trim(),target=liftTargets(name,book);
+   div.querySelector('.targetline').textContent=div.querySelector('select').value==='warmup'?'Warm-up excluded':name?(target?muscleCaption(target):'Assign after saving in Muscles → Exercises'):'';
+ }
+ const last=previousLift(sets.at(-1)?.lift||'',todayRow().d);
+ el('previous').textContent='Volume · '+num(volume({sets}))+' kg'+(last?'  |  '+shortDate(last.d)+' · '+last.sets.map(s=>s.kg+' kg × '+s.reps).join(', '):'');
+}
+function meal(id){
+ const m=current().meals?.[id]||{food:'',kcal:0,protein:0,water:0};
+ show('Meal or drink',sampleNote()+`<form id="meal" data-index="${id}">
+ ${field('food','Name',m.food,'maxlength="70" required pattern=".*\\S.*"')}
+ ${qty('kcal','Energy (kcal)',m.kcal)}${qty('protein','Protein (g)',m.protein,1000,0,.1)}${qty('water','Water (ml)',m.water)}
+ ${submit('Save entry',id!=='new')}</form>`);
+}
+function openTool(name){
+ if(name==='whoop'||name==='benchmark')return trialDialog(name);
+ if(name==='source'){
+   el('error').textContent='';modal.showModal();
+ }else if(name==='personal'){
+   globalThis.tempoFit?.pause();modal.close();savePersonalMode();setData(personalView());
+ }else if(name==='add'){
+   const sleep=(!todayRow().sleep||todayRow().sleep.manual)?link('Sleep','Sleep','data-open="manualSleep"'):'';
+   show('Add to '+shortDate(todayRow().d),sampleNote()+link('Activity','Strength','data-work="new"')+sleep+link('Meal or drink','fork','data-meal="new"')+link('Daily check-in','Journal','data-tab="Journal"')+(data.sample?link('Switch to personal log','import','data-open="personal"'):''));
+ }else if(name==='manualSleep'){
+   const s=current().sleep;
+   show('Sleep · '+shortDate(todayRow().d),'<p>Choose the day you woke up. A later start time belongs to the previous evening.</p><form id="manualSleep">'+field('start','Bedtime',s?.start||plan(),'type="time" required')+field('end','Wake-up',s?.end||book.wake,'type="time" required')+qty('awake','Minutes awake',s?.awake??0,1440)+'<p role="alert" id="sleepError"></p>'+submit('Save sleep',!!s)+'</form>');
+ }else if(name==='dates'){
+   show('Choose day',rows.map((r,i)=>button(new Date(r.d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'})+(i===pos?icon('tick'):''),'data-pos="'+i+'"','listrow')).reverse().join(''));
+ }else if(name==='plan'){
+   show('Sleep schedule',sampleNote()+`<form id="plan">${qty('hours','Sleep goal in hours',book.goal/60,16,1,.25)}
+   ${field('wake','Target wake-up',book.wake,'type="time" required')}<p>Bedtime is the wake-up time minus your goal. This changes all sleep comparisons. No alarm is set.</p>${submit('Save schedule')}</form>`);
+ }else if(name==='export'){
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(personal)],{type:'application/json'}));
+   a.download='tempo-log-'+day(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+ }else if(name==='clear'){
+   if(tempoAccount)return tempoSync.clearDevice();
+  show('Clear your personal log?',`<p>All local workouts, meals, check-ins and settings will be erased. Delete your separate Friends profile in Friends to remove any shared weeks.</p>${button('Erase all entries','data-erase','danger')}`);
+ }
+}
+function savePersonalMode(){try{localStorage.setItem(modeKey,'personal');}catch{}}
+function updateList(key,index,value){
+ const list=[...(current()[key]||[])];
+ if(value&&tempoAccount)value.uid=list[Number(index)]?.uid||crypto.randomUUID();
+ if(index==='new')list.push(value);
+ else if(value)list[Number(index)]=value;
+ else list.splice(Number(index),1);
+ writeDay({[key]:list});
+}
+function finishEdit(){
+ sheet.close();render();
+ globalThis.tempoAutoShare?.schedule('edit');
+}
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ const f=e.target,v=new FormData(f),x=Object.fromEntries(v);
+ if(f.dataset.social)return;
+ if(['assign','mcheck'].includes(f.id))return saveMuscleForm(f,x);
+ if(['morning','whoop','benchmark'].includes(f.id))return trialSubmit(f.id,x);
+ if(f.id==='journal'){
+   for(const k of Object.keys(fields))if(x[k])x[k]=+x[k];
+   writeDay({check:x});go('Home');return;
+ }
+ if(f.id==='manualSleep'){
+   const sleep={start:x.start,end:x.end,awake:+x.awake};
+   const {v}=sleepInterval(todayRow().d,sleep);
+   if(!(v>0)){el('sleepError').textContent='Check the times and minutes awake. Sleep must be longer than zero.';return;}
+   writeDay({sleep});applySleep(todayRow());
+ }else if(f.id==='plan'){
+   book.goal=Math.round(Number(x.hours)*60);book.wake=x.wake;save();
+ }else if(f.id==='workout'){
+   const weights=v.getAll('kg'),reps=v.getAll('reps'),rir=v.getAll('rir');
+   const sets=v.getAll('lift').map((lift,i)=>({lift:lift.trim(),kg:+weights[i],reps:+reps[i],rir:rir[i]}));
+   updateList('workouts',f.dataset.index,{type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'});
+ }else if(f.id==='meal'){
+   updateList('meals',f.dataset.index,{food:x.food.trim(),kcal:+x.kcal,protein:+x.protein,water:+x.water});
+ }
+ finishEdit();
+ if(f.id==='meal'&&tab!=='Nutrition')go('Nutrition');
+});
+sheet.addEventListener('input',e=>{
+ if(e.target.name==='type')toggleSport();
+ else if(e.target.closest('#sets'))updateVolume();
+});
+document.addEventListener('click',e=>{
+ const muscleButton=e.target.closest('[data-muscle],[data-muscle-tab],[data-assign],[data-auto-lift],[data-split],[data-repeat]');
+ if(muscleButton)return muscleClick(muscleButton);
+ const b=e.target.closest('button');
+ if(!b)return;
+ const a=b.dataset;
+ if(a.skiptrial!==undefined&&needsRating(todayRow())){
+   writeDay({trial:{skip:true,at:Date.now(),version:REC_VERSION}});render();return;
+ }
+ if(a.dismiss!==undefined){sheet.close();return;}
+ if(a.set!==undefined){
+   const prev=el('sets').lastElementChild.querySelectorAll('input');
+   el('sets').insertAdjacentHTML('beforeend',setLine({lift:prev[0].value,kg:prev[1].value,reps:prev[2].value,rir:el('sets').lastElementChild.querySelector('select').value}));
+   updateVolume();return;
+ }
+ if(a.remove!==undefined){
+   if(el('sets').children.length>1)b.closest('.setrow').remove();
+   else b.closest('.setrow').querySelectorAll('input,select').forEach(n=>n.value='');
+   updateVolume();return;
+ }
+ if(a.delete!==undefined){
+   if(b.textContent==='Delete entry'){b.textContent='Confirm deletion';return;}
+   const f=b.closest('form');
+   if(f.id==='manualSleep'){writeDay({sleep:null});applySleep(todayRow());finishEdit();return;}
+   updateList(f.id==='meal'?'meals':'workouts',f.dataset.index,null);finishEdit();return;
+ }
+ if(a.erase!==undefined){personal=book=blank();save();finishEdit();setData(personalView());return;}
+ if(a.tab||a.open||a.pos!=null)sheet.close();
+ if(a.tab){if(a.tab==='Friends')resetFriendView();go(a.tab,!!b.closest('nav'));}
+ else if(a.back!==undefined){tab=back.pop()||'Home';render();window.scrollTo(0,0);}
+ else if(a.open)openTool(a.open);
+ else if(a.work!=null){
+   if(a.day){
+     const i=rows.findIndex(r=>r.d===a.day);
+     if(i===-1){show('Outside this snapshot','<p>Switch to Personal to edit older workouts.</p>');return;}
+     pos=i;render();
+   }
+   workout(a.work);
+ }else if(a.device!=null){
+   const w=todayRow().exercise[+a.device];
+   workout('new',{type:'Other cardio',time:clock(w.t),mins:Math.max(1,Math.round((w.end-w.t)/minute))||30,effort:'',sets:[]});
+ }else if(a.meal!=null)meal(a.meal);
+ else if(a.move){pos=clamp(pos+Number(a.move),0,rows.length-1);render();}
+ else if(a.signal){signal=a.signal;render();}
+ else if(a.range){fullDay=!fullDay;render();}
+ else if(a.pos!=null){pos=Number(a.pos);go('Home');}
+});
+modal.querySelector('.close').onclick=()=>modal.close();
+el('choose').onclick=()=>el('file').click();
+el('personal').onclick=()=>openTool('personal');
+el('demo').onclick=()=>{try{if(tempoAccount)localStorage.setItem(modeKey,'sample');else localStorage.removeItem(modeKey);}catch{}setData(samples());modal.close();};
+el('file').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+   if(file.size>240*1024*1024)throw Error('Try a shorter capture of one or two days.');
+   const next=parseSnapshot(JSON.parse(await file.text()));
+   globalThis.tempoFit?.pause();setData(next);savePersonalMode();modal.close();globalThis.tempoSync?.imported(file);
+ }catch(err){el('error').textContent=err.constructor===Error?err.message:'Cannot read this snapshot. Choose a valid Tempo JSON file.';}
+ finally{e.target.value='';}
+};
+let startPersonal=!!tempoAccount;
+try{startPersonal=tempoAccount?localStorage.getItem(modeKey)!=='sample':localStorage.getItem(modeKey)==='personal';}catch{}
+setData(startPersonal?personalView():samples());

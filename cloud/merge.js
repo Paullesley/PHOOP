@@ -1,0 +1,86 @@
+'use strict';
+// A three-way merge from the last acknowledged version, never from device clocks.
+const mergeLogs=(()=>{
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const object=x=>x!=null&&typeof x==='object'&&!Array.isArray(x);
+ function merge(base,local,remote,preference){
+   const conflicts=[];
+   function walk(old,mine,theirs,path){
+     if(same(mine,theirs)||same(old,mine))return theirs;
+     if(same(old,theirs))return mine;
+     if(['meals','workouts'].includes(path.at(-1))&&[old,mine,theirs].every(x=>x===undefined||Array.isArray(x))){
+       const index=items=>Object.fromEntries((items||[]).map((v,i)=>[v.uid||'legacy-'+i,v]));
+       return Object.values(walk(index(old),index(mine),index(theirs),[...path,'items']));
+     }
+     // Keep an individual session, meal, test or sleep interval internally consistent.
+     const atom=path.at(-2)==='items'||['sleep','trial','check'].includes(path.at(-1))||path.at(-2)==='targets';
+     if(!atom&&object(mine)&&object(theirs)&&(object(old)||old===undefined)){
+       const pairs=[];
+       for(const k of new Set([...Object.keys(theirs),...Object.keys(mine)])){
+         const get=x=>x&&Object.hasOwn(x,k)?x[k]:undefined;
+         const item=walk(get(old),get(mine),get(theirs),[...path,k]);
+         if(item!==undefined)pairs.push([k,item]);
+       }
+       return Object.fromEntries(pairs);
+     }
+     conflicts.push({label:path.filter(x=>x!=='days'&&x!=='items').slice(0,2).join(' · '),mine,theirs});
+     return preference==='local'?mine:theirs;
+   }
+   return {value:walk(base,local,remote,[]),conflicts};
+ }
+ return merge;
+})();
+if(typeof module!=='undefined')module.exports=mergeLogs;
+
+// Accept only Tempo's exported manual-log shape. Never merge arbitrary JSON into the UI.
+function exportedBook(text) {
+ const check=x=>{if(!x)throw Error('Choose a valid Tempo personal log export.');};
+ const object=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const time=x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+ const n=x=>Number.isFinite(x)&&x>=0;
+ const str=x=>typeof x==='string';
+ const log=JSON.parse(text,(key,value)=>{
+   check(!['__proto__','prototype','constructor'].includes(key));return value;
+ });
+ check(object(log)&&object(log.days)&&time(log.wake)&&n(log.goal)&&log.goal>=60&&log.goal<=960);
+ if(log.benchmark!==undefined)check(str(log.benchmark));
+ if(log.targets!==undefined){
+   check(object(log.targets));
+   for(const map of Object.values(log.targets))check(object(map)&&[map.primary,map.assist].every(a=>Array.isArray(a)&&a.every(k=>muscleKeys.includes(k))));
+ }
+ for(const [date,d] of Object.entries(log.days)){
+   check(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&object(d));
+   if(d.sleep!==undefined)check(object(d.sleep)&&time(d.sleep.start)&&time(d.sleep.end)&&n(d.sleep.awake));
+   if(d.check!==undefined){
+     check(object(d.check));
+     for(const [k,v] of Object.entries(d.check))check(k==='notes'?str(v):Object.hasOwn(habits,k)?['Yes','No',''].includes(v):Object.hasOwn(fields,k)&&n(v)&&v<=5);
+   }
+   if(d.trial!==undefined){
+     const t=d.trial;
+     check(object(t)&&str(t.version)&&n(t.at));
+     for(const [k,v] of Object.entries(t)){
+       if(k==='version')continue;
+       check(k==='pair'?object(v)&&['at','score','minutes','goal'].every(k=>n(v[k])):k==='skip'?v===true:n(v));
+     }
+   }
+   if(d.muscles!==undefined){
+     check(object(d.muscles));
+     for(const [key,v] of Object.entries(d.muscles))check(muscleKeys.includes(key)&&object(v)&&n(v.at)&&n(v.feel));
+   }
+   for(const k of ['meals','workouts']){
+     if(d[k]===undefined)continue;
+     check(Array.isArray(d[k]));
+     const ids=new Set();
+     for(const [i,x] of d[k].entries()){
+       check(object(x));
+       if(x.uid!==undefined)check(str(x.uid)&&/^[a-z0-9-]{1,64}$/i.test(x.uid)&&!ids.has(x.uid));
+       x.uid||='legacy-'+i;
+       ids.add(x.uid);
+       if(k==='meals'){check(str(x.food)&&[x.water,x.kcal,x.protein].every(n));continue;}
+       check(sports.includes(x.type)&&time(x.time)&&n(x.mins)&&n(x.effort)&&Array.isArray(x.sets)&&(x.km===undefined||n(x.km)));
+       for(const t of x.sets)check(object(t)&&str(t.lift)&&n(t.kg)&&n(t.reps)&&(!t.rir||['0','1','2','3','4','warmup'].includes(t.rir)));
+     }
+   }
+ }
+ return log;
+}

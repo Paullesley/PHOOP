@@ -1,0 +1,22 @@
+name = "tempo"
+main = "cloud/worker.mjs"
+compatibility_date = "2026-06-01"
+# Reject redirects on Google requests without changing other runtime behavior.
+compatibility_flags = ["fetch_redirect_error"]
+workers_dev = true
+preview_urls = false
+
+# Bundle only the selected client files and gate access in the Worker.
+[build]
+command = "node cloud/build.mjs"
+
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "CIRCLE"
+class_name = "TempoCircle"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TempoCircle"]

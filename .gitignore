@@ -1,0 +1,15 @@
+*.json
+*.jsonl
+*.zip
+.env*
+__pycache__/
+*.pyc
+.venv/
+debug.log
+.wrangler/
+.dev.vars*
+node_modules/
+cloud/bundle.mjs
+*.woff2
+*.otf
+*.ttf

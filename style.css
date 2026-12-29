@@ -1,0 +1,69 @@
+*{box-sizing:border-box}
+:root{--bg:#0c1014;--card:#141a20;--line:#283139;--soft:#9ba9b5;--accent:#80efd0;--text:#f2f6fa}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+
+.flex,.legend,.metric-title,.seg{display:flex;align-items:center}
+.flex,.legend{gap:10px;justify-content:space-between}
+.dot{display:inline-block;border-radius:100%;background:currentColor}
+h1,h2,h3,p{margin:0}
+h2{font-size:17px;font-weight:620}
+p,.muted,.note,.big small{color:var(--soft);font-size:13px;font-weight:400;line-height:1.55;letter-spacing:0}
+.metric-title{gap:9px}
+.metric-title svg{width:18px;color:var(--c)}
+.big{font-size:27px;font-weight:600;letter-spacing:-1px;margin:8px 0}
+.seg{flex-shrink:0}
+.seg{background:#0e1318;padding:3px;gap:2px}
+.seg button{font-size:12px;padding:6px 11px;border-radius:7px}
+.seg button.active{background:#28343b;color:var(--text)}
+.chart .big{margin:12px 0 0}
+button.switch{float:right;padding:5px 0;font-size:12px;color:var(--accent);margin-top:17px}
+@media(max-width:380px){button.switch{float:none;margin-top:4px}}
+.plot{margin:14px 0 0;position:relative;touch-action:pan-y}
+.plot svg{width:100%;display:block;height:190px;overflow:visible}
+.y{position:absolute;color:var(--soft);font-size:11px;transform:translateY(-50%)}
+.axis,.track{display:flex;margin-left:36px}
+.axis{justify-content:space-between;color:var(--soft);font-size:11px;margin-top:8px}
+.track{height:8px;border-radius:4px;overflow:hidden;margin-top:12px;position:relative;background:#232a34}
+.track span{position:absolute;height:100%}
+.tip{position:absolute;display:none;top:0;pointer-events:none;left:0;border-left:1px dashed #abb9bc;height:100%}
+.tip span{display:block;background:#28363e;color:white;padding:8px 11px;font-size:12px;border-radius:8px;white-space:nowrap;margin-left:5px;box-shadow:0 4px 20px #0005}
+.ring{width:194px;aspect-ratio:1;position:relative;margin:14px auto;display:grid;place-items:center;text-align:center}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ring .big{font-size:29px;margin:0 0 1px}
+.legend{font-size:14px;margin:9px 0;gap:9px}
+.legend .dot{width:9px;height:9px}
+.legend .name{flex:1;color:#c4cdd6}
+.legend .muted{width:43px;text-align:right}
+.note{line-height:1.6;margin:14px 0}
+footer.wrap{margin:32px auto 22px;font-size:12px;border-top:1px solid var(--line);padding-top:20px}
+.trendgrid{grid-template-columns:minmax(0,1fr);margin-top:20px}
+.trendbars{display:flex;gap:6px;align-items:end;height:145px;padding-top:20px;border-bottom:1px solid var(--line)}
+.trendbars button{background:var(--c);padding:0;width:100%;min-height:3px;border-radius:5px 5px 0 0;opacity:.76}
+.trendbars button:hover,.trendbars button.selected{opacity:1;box-shadow:0 0 0 2px white}
+.trendbars button:disabled{background:var(--line)}
+.trendgrid .axis{margin:6px 0 16px}
+.status{gap:10px;flex-wrap:wrap;margin:18px 0}
+.status b{font-weight:550}
+details{border-top:1px solid var(--line)}
+summary,.columns{display:grid;grid-template-columns:1.5fr .8fr 1fr 16px;align-items:center;gap:10px;list-style:none;font-size:12px;padding:16px 0}
+summary{cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--soft);font-size:18px;text-align:center}
+details[open] summary:after{content:"−"}
+summary:hover,summary b{color:var(--accent)}
+summary b{font-weight:500}
+.columns{font-size:12px;color:var(--soft);padding:14px 0}
+pre{font:12px/1.5 Consolas,monospace;overflow:auto;padding:16px;background:var(--bg);border-radius:10px;max-height:280px}
+details p{margin:0 0 12px;overflow-wrap:anywhere}
+dialog{color:var(--text);max-width:min(460px,92vw);padding:28px}
+dialog::backdrop{background:#000b}
+dialog p{margin:16px 0;line-height:1.65;font-size:14px}
+.close{float:right;font-size:22px;padding:0 6px}
+#error{color:#ffaaa6;margin-top:10px;font-size:13px}
+.empty{display:grid;place-items:center;height:185px;text-align:center;color:var(--soft)}
+
+summary>:nth-child(2),.columns>:nth-child(2),summary>:nth-child(5),.columns>:nth-child(5){display:none}
+.chart .flex{flex-wrap:wrap}
+.plot svg{height:160px}
+.trendgrid{display:grid;gap:12px}
+.trendgrid .card{margin:0}

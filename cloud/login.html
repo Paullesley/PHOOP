@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1218">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tempo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tempo · Sign in</title>
+<link rel="stylesheet" href="/account.css">
+<script defer src="/vault.js"></script>
+<script defer src="/account.js"></script>
+</head>
+<body class="signin">
+<main>
+<div class="wordmark">TEMPO</div>
+<img src="/tempo-180.png" class="mark" alt="">
+<form id="entry">
+<h1>Welcome back</h1>
+<p>Use the private Tempo key saved in your password manager.</p>
+<label for="key">Sign-in key or invitation code</label>
+<input id="key" type="password" name="key" autocomplete="current-password" spellcheck="false" autocapitalize="none" required placeholder="Paste your key">
+<button class="enter">Sign in</button>
+<p role="alert"></p>
+</form>
+<section hidden id="saveKey">
+<h1>Save your key</h1>
+<p>This is your personal sign-in key. Save it in a password manager before continuing. It won’t be shown again.</p>
+<textarea readonly rows="3" aria-label="Your sign-in key"></textarea>
+<button type="button" class="copyKey">Copy key</button>
+<label class="saved-key"><input id="savedCheck" type="checkbox">I saved my personal key in a password manager.</label>
+<button type="button" class="enter" disabled>Open Tempo</button>
+</section>
+<div class="foot">Invite only <i></i> <a href="/privacy.html">Privacy</a></div>
+</main></body></html>
