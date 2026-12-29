@@ -169,7 +169,7 @@ function friendDetail(f){
  const sent=f.sent?.packet;
  const auto=f.auto;
  const labels=list=>list.map(k=>sharingFields[k][0]).join(', ');
- const histLine=f.sentHistory?`<p>30-day history saved · ${f.sentHistory.count} day${f.sentHistory.count===1?'':'s'} (${esc(labels(f.sentHistory.fields))})</p>${socialLink('Clear 30-day history','clearHistory',f.id)}`:'';
+ const histLine=f.sentHistory?`<p>Saved history · ${f.sentHistory.count} day${f.sentHistory.count===1?'':'s'} (up to 35 kept · ${esc(labels(f.sentHistory.fields))})</p>${socialLink('Clear saved history','clearHistory',f.id)}`:'';
  const sharingBody=auto?
    `<p><span class="fauto">Auto-sharing</span> ${esc(labels(auto.fields))}</p>`+
    (sent?`<p>${weekRange(sent)} · ${updatedLabel(f.sent.at)}</p>`:'<p>No active week yet. Updates automatically when you have data.</p>')+
@@ -209,7 +209,7 @@ function composeWeek(){
  show('Share with '+esc(f.name),`<p>${weekRange(weekDraft.packet)}. Choose individual stats for this friend. Only available stats are listed unless already selected.</p>
  ${choices.length?socialForm('selectMetrics',choices.map(k=>`<label class="sharecheck"><input type="checkbox" name="metric" value="${k}"${existing.includes(k)?' checked':''}>${sharingFields[k][0]}<small>${options.includes(k)?weekStat(weekDraft.packet,k)+' '+(k==='sleep'?'':sharingFields[k][1]):'No data yet'}</small></label>`).join('')+
  `<label class="shareauto"><input type="checkbox" name="auto" value="yes"${f.auto?' checked':''}>Keep updating automatically when I open Tempo</label>`+
- `<label class="shareauto"><input type="checkbox" name="saveHistory" value="yes"${hadHistory?' checked':''}>Save 30-day history for this friend</label>`+
+ `<label class="shareauto"><input type="checkbox" name="saveHistory" value="yes"${hadHistory?' checked':''}>Save 30-day history for this friend (keeps up to 35 days)</label>`+
  '<button class="primary">Preview week</button>'):'<p>No readings this week. Log an activity or import your own snapshot first.</p>'}
  <p>Workouts and training time include Fitbit exercises (matching manual logs count once). Volume and strain use your manual activity log. Missing days stay blank.</p>`);
 }
@@ -226,7 +226,7 @@ function previewWeek(keys,auto=false,saveHistory=false){
  const label=auto?(otherFriend()?.auto?'Update auto-share for ':'Turn on auto-share with '):'Share with ';
  show(auto?'Review automatic sharing':'Review before sharing',intro+
  keys.map(k=>`<h3>${sharingFields[k][0]} · ${sharingFields[k][1]}</h3><div class="fpreview">${packet.map(x=>`<span>${shortDate(x.date)}<b>${finite(x[k])?num(x[k]):'—'}</b></span>`).join('')}</div>`).join('')+
- `<p>${data.sample?'This is a local simulation.':'These summaries go to your group server for this friend. The server operator controls storage.'} ${auto?'You can pause automatic updates or stop sharing at any time. ':''}${saveHistory?'You can clear saved 30-day history anytime. ':''}No raw readings, routes or journal entries are included. Copies already saved by another person cannot be recalled.</p>`+
+ `<p>${data.sample?'This is a local simulation.':'These summaries go to your group server for this friend. The server operator controls storage.'} ${auto?'You can pause automatic updates or stop sharing at any time. ':''}${saveHistory?'You can clear saved history (up to 35 days kept) anytime. ':''}No raw readings, routes or journal entries are included. Copies already saved by another person cannot be recalled.</p>`+
  (hasData||auto?socialButton(label+esc(weekDraft.name),'confirmShare',weekDraft.id,'primary'):'')+socialButton('Change selection','compose',weekDraft.id,'skiptrial'));
 }
 async function friendsRequest(action,params={}){
