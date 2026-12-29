@@ -210,6 +210,17 @@ async function run(root,key) {
      console.log(await host.locator('body').innerText().then(v=>v.slice(-300)),errors);throw e;
    });
    assert.equal(await host.evaluate(()=>data.streams.steps.pts.reduce((n,x)=>n+x.v,0)),1234);
+   await host.evaluate(()=>{writeDay({workouts:[]});render();});
+   await host.click('[data-device]');
+   assert.equal(await host.inputValue('#detected select'),'Strength');
+   await host.check('#detected [value="8"]');
+   if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/review.png'});
+   await host.click('#detected .primary');
+   await host.waitForSelector('#detected',{state:'hidden'});
+   assert.equal(await host.locator('[data-device]').count(),0);
+   assert.ok(await host.evaluate(()=>current().workouts.some(w=>w.fitStart&&w.effort===8&&w.mins===77&&w.sets.length===0)));
+   assert.equal(await host.evaluate(()=>summaryForDate(todayRow().d).sessions),await host.evaluate(()=>current().workouts.length));
+   console.log('Detected lifting session confirmed once with effort and no invented sets.');
    await more(host);await host.click('#main [data-fit=open]');
    await host.click('[data-fit=disconnect]');await host.click('[data-fit=confirm]');
    await host.waitForFunction(()=>!data.fitbit);

@@ -45,12 +45,18 @@ function manualInterval(date,w){
  if(!finite(start)||!finite(w.mins)||w.mins<=0)return null;
  return [start,start+w.mins*minute];
 }
+function matchesFitbit(date,ex,w){
+ if(w.fitStart!=null)return w.fitStart===ex.t;
+ const interval=manualInterval(date,w);
+ if(!interval)return false;
+ const [start,end]=interval;
+ const overlap=Math.min(end,ex.end)-Math.max(start,ex.t);
+ return overlap>0&&overlap>=.5*Math.min(end-start,ex.end-ex.t);
+}
 function unmatchedFitbitWorkouts(date,row,manual){
  const list=(row?.exercise||[]).filter(ex=>finite(ex.t)&&finite(ex.end)&&ex.end>ex.t);
  if(!list.length)return [];
- const intervals=manual.map(w=>manualInterval(date,w)).filter(Boolean);
- const grace=10*minute;
- return list.filter(ex=>!intervals.some(([a,b])=>a<=ex.end+grace&&ex.t<=b+grace))
+ return list.filter(ex=>!manual.some(w=>matchesFitbit(date,ex,w)))
    .map(ex=>({mins:Math.max(1,Math.round((ex.end-ex.t)/minute)),label:ex.label,t:ex.t,end:ex.end}));
 }
 function summaryForDate(date){
@@ -212,7 +218,7 @@ function composeWeek(){
  `<label class="shareauto"><input type="checkbox" name="auto" value="yes"${f.auto?' checked':''}>Keep updating automatically when I open Tempo</label>`+
  `<label class="shareauto"><input type="checkbox" name="saveHistory" value="yes"${hadHistory?' checked':''}>Save 30-day history for this friend (keeps up to 35 days)</label>`+
  '<button class="primary">Preview week</button>'):'<p>No readings this week. Log an activity or import your own snapshot first.</p>'}
- <p>Workouts and training time include Fitbit exercises (matching manual logs count once). Volume and strain use your manual activity log. Missing days stay blank.</p>`);
+ <p>Workouts and training time include Fitbit exercises (matching manual logs count once). Volume uses logged sets. Strain includes confirmed workouts. Missing days stay blank.</p>`);
 }
 function previewWeek(keys,auto=false,saveHistory=false){
  const packet=onlySelected(weekDraft.packet,keys);

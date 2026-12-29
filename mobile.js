@@ -40,9 +40,10 @@ function activity(logo,color,title,info,value,action){
  return button(`<i style="color:${color}">${icon(logo,20)}</i><span>${title}<small>${info}</small></span><b>${value}</b>${arrow}`,action,'activity');
 }
 function activities(r){
- const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#21b5ff',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
+ const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#21b5ff',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
  for(const [i,w] of r.exercise.entries()){
-   workouts.push({time:clock(w.t),html:activity('cardio','#21b5ff',esc(w.label),clock(w.t)+' · Fitbit',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
+   if(!(w.end>w.t)||(current().workouts||[]).some(log=>matchesFitbit(r.d,w,log)))continue;
+   workouts.push({time:clock(w.t),html:activity('cardio','#21b5ff',esc(w.label),clock(w.t)+' · Fitbit · Rate effort',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
  }
  if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#bedfff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
  return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||'<p>No activities logged yet. Use + to add one.</p>';
@@ -168,7 +169,7 @@ function trialSubmit(id,x){
 }
 function strainView(r){
  const a=loadScore(r.d);
- return section('Training strain',`<div class="big">${formatScore(a.score,'')} <small>/ 21</small></div><p>Experimental estimate from manually logged sessions. Imported activities need an effort rating before they count.</p>
+ return section('Training strain',`<div class="big">${formatScore(a.score,'')} <small>/ 21</small></div><p>Estimated from logged and confirmed sessions. Imported activities need an effort rating before they count.</p>
  ${item('Session load',num(a.load))}${item('Last 7 days · total load',num(recent(r.d).reduce((n,x)=>n+loadScore(x.d).load,0)))}
  <p>Session load is minutes × perceived effort (1–10), summed for the day. Strain = 21 × (1 − exp(−load / 420)). This custom scale does not measure all-day cardiovascular strain.</p>`)+section('Sessions',muscleLink()+activities({...r,sleep:null})+link('Log activity','add','data-work="new"')+link('View history','chart','data-tab="Training"'));
 }
@@ -176,7 +177,7 @@ function training(r){
  const list=Object.keys(book.days).filter(d=>d<=r.d).sort().reverse().flatMap(d=>(entry(d).workouts||[]).map((w,i)=>({...w,d,i})));
  const week=list.filter(w=>Date.parse(r.d)-Date.parse(w.d)<7*86400000);
  return section('Last 7 days',muscleLink()+item('Workouts',week.length)+item('Strength volume',num(week.reduce((a,w)=>a+volume(w),0))+' kg')+item('Cardio time',duration(week.filter(w=>w.type!=='Strength').reduce((n,w)=>n+w.mins,0)))+item('Distance',num(week.reduce((a,w)=>a+(w.km||0),0))+' km')+link('Log activity','add','data-work="new"'))+
- section('Manual sessions',list.map(w=>activity(w.type==='Strength'?'Strength':'cardio', '#32b6ff',esc(w.type),shortDate(w.d)+' · '+duration(w.mins),w.type==='Strength'?num(volume(w))+' kg':pace(w)||w.effort+'/10',`data-work="${w.i}" data-day="${w.d}"`)).join('')||'<p>No entries yet.</p>');
+ section('Logged sessions',list.map(w=>activity(w.type==='Strength'?'Strength':'cardio', '#32b6ff',esc(w.type),shortDate(w.d)+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':pace(w)||w.effort+'/10',`data-work="${w.i}" data-day="${w.d}"`)).join('')||'<p>No entries yet.</p>');
 }
 function journal(r){
  const check=current().check||{};
@@ -248,6 +249,55 @@ function setLine(s={}){
  '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+'<small class="targetline"></small></div>';
 }
 const sports=['Strength','Running','Cycling','Walking','Swimming','Other cardio'];
+function detectedSport(label){
+ const name=label.toLowerCase().replace(/[_-]+/g,' ');
+ if(/strength|weight ?lifting|weight training|resistance training|bodybuilding|powerlifting/.test(name))return 'Strength';
+ if(/run|jog/.test(name))return 'Running';
+ if(/cycl|bik|spinning/.test(name))return 'Cycling';
+ if(/walk|hik/.test(name))return 'Walking';
+ if(/swim/.test(name))return 'Swimming';
+ return 'Other cardio';
+}
+function reviewFitbit(index){
+ const ex=todayRow().exercise[index];
+ if(!ex||!(ex.end>ex.t))return;
+ const type=detectedSport(ex.label);
+ const mins=Math.max(1,Math.round((ex.end-ex.t)/minute));
+ const strength=type==='Strength';
+ const split=strength?learnSplit(strengthLog(book,ex.t-1).sessions,ex.t).next:null;
+ const title=strength?'Strength training':type==='Other cardio'?ex.label:type;
+ const options=sports.map(name=>`<option ${name===type?'selected':''}>${name}</option>`).join('');
+ show(esc(title)+' detected',sampleNote()+`<form id="detected" data-device-index="${index}">
+ <p class="fit-time">Fitbit · ${clock(ex.t)} – ${clock(ex.end)} · ${mins} min</p>
+ <label>Activity<select name="type">${options}</select></label>
+ ${split?`<p class="split-guess">Likely session · <b>${esc(split.to)}</b><br>Based on ${split.hits} of your last ${split.total} transitions after ${esc(split.from)}.</p>`:''}
+ <fieldset><legend>How hard was your workout?</legend>
+ <div class="effort-grid">${Array.from({length:10},(_,i)=>`<label><input type="radio" name="effort" value="${i+1}" required><span>${i+1}</span></label>`).join('')}</div>
+ <div class="flex"><small>Easy</small><small>Maximal</small></div></fieldset>
+ <p class="set-hint">Effort counts toward strain. Add sets to update muscle recovery.</p>
+ <button class="primary" type="submit">Confirm workout</button>
+ <button type="button" class="listrow" data-edit-fit>Edit exercises</button></form>`);
+ const form=el('detected');
+ const update=()=>{
+   const lifting=form.elements.type.value==='Strength';
+   form.querySelector('.set-hint').hidden=!lifting;
+   form.querySelector('[data-edit-fit]').textContent=lifting?'Edit exercises':'Edit workout';
+   if(split)form.querySelector('.split-guess').hidden=!lifting;
+ };
+ form.elements.type.onchange=update;
+ update();
+}
+function saveDetected(form,edit){
+ const ex=todayRow().exercise[+form.dataset.deviceIndex];
+ if(!ex)return;
+ const existing=(current().workouts||[]).findIndex(w=>matchesFitbit(todayRow().d,ex,w));
+ if(existing>=0)return workout(existing);
+ const w={type:form.elements.type.value,fitStart:ex.t,time:clock(ex.t),
+   mins:Math.max(1,Math.round((ex.end-ex.t)/minute)),effort:Number(form.elements.effort.value)||'',sets:[],km:0};
+ if(edit)return workout('new',w);
+ updateList('workouts','new',w);
+ finishEdit();
+}
 function workout(id,imported){
  const w=current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
  const edit=id!=='new';
@@ -265,6 +315,7 @@ function workout(id,imported){
  ${button('+ Set','data-set','pill')}<p id="previous"></p></div>
  <div id="distance">${field('km','Distance in km (optional)',w.km||'','type="number" min="0" max="3000" step="0.01" inputmode="decimal"')}</div>
  ${submit('Save activity',edit)}</form>`);
+ if(finite(w.fitStart))el('workout').dataset.fitStart=w.fitStart;
  toggleSport();
 }
 function toggleSport(){
@@ -319,7 +370,7 @@ function openTool(name){
 function savePersonalMode(){try{localStorage.setItem(modeKey,'personal');}catch{}}
 function updateList(key,index,value){
  const list=[...(current()[key]||[])];
- if(value&&tempoAccount)value.uid=list[Number(index)]?.uid||crypto.randomUUID();
+ if(value&&tempoAccount)value.uid=list[Number(index)]?.uid||(value.fitStart!=null?'fit-'+value.fitStart:crypto.randomUUID());
  if(index==='new')list.push(value);
  else if(value)list[Number(index)]=value;
  else list.splice(Number(index),1);
@@ -333,6 +384,7 @@ document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,v=new FormData(f),x=Object.fromEntries(v);
  if(f.dataset.social)return;
+ if(f.id==='detected')return saveDetected(f,false);
  if(['assign','mcheck'].includes(f.id))return saveMuscleForm(f,x);
  if(['morning','whoop','benchmark'].includes(f.id))return trialSubmit(f.id,x);
  if(f.id==='journal'){
@@ -349,7 +401,7 @@ document.addEventListener('submit',e=>{
  }else if(f.id==='workout'){
    const weights=v.getAll('kg'),reps=v.getAll('reps'),rir=v.getAll('rir');
    const sets=v.getAll('lift').map((lift,i)=>({lift:lift.trim(),kg:+weights[i],reps:+reps[i],rir:rir[i]}));
-   updateList('workouts',f.dataset.index,{type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'});
+   updateList('workouts',f.dataset.index,{...(f.dataset.fitStart?{fitStart:Number(f.dataset.fitStart)}:{}),type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'});
  }else if(f.id==='meal'){
    updateList('meals',f.dataset.index,{food:x.food.trim(),kcal:+x.kcal,protein:+x.protein,water:+x.water});
  }
@@ -369,6 +421,7 @@ document.addEventListener('click',e=>{
  if(a.skiptrial!==undefined&&needsRating(todayRow())){
    writeDay({trial:{skip:true,at:Date.now(),version:REC_VERSION}});render();return;
  }
+ if(a.editFit!==undefined)return saveDetected(el('detected'),true);
  if(a.dismiss!==undefined){sheet.close();return;}
  if(a.set!==undefined){
    const prev=el('sets').lastElementChild.querySelectorAll('input');
@@ -399,8 +452,7 @@ document.addEventListener('click',e=>{
    }
    workout(a.work);
  }else if(a.device!=null){
-   const w=todayRow().exercise[+a.device];
-   workout('new',{type:'Other cardio',time:clock(w.t),mins:Math.max(1,Math.round((w.end-w.t)/minute))||30,effort:'',sets:[]});
+   reviewFitbit(+a.device);
  }else if(a.meal!=null)meal(a.meal);
  else if(a.move){pos=clamp(pos+Number(a.move),0,rows.length-1);render();}
  else if(a.signal){signal=a.signal;render();}

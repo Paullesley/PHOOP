@@ -67,7 +67,7 @@ function parseSnapshot(file){
       const p={t,d,v:def[2]&&x[def[2]]!=null?Number(x[def[2]]):NaN};
       if(id==='exercise'){
         p.end=Date.parse(x.interval?.endTime);
-        p.label=String(x.displayName||x.exerciseType?.displayName||x.exerciseType?.name||'Workout').split('/').pop();
+        p.label=String(x.displayName||x.exerciseType?.displayName||x.exerciseType?.name||(typeof x.exerciseType==='string'&&x.exerciseType)||'Workout').split('/').pop();
       }
       if(id==='sleep'){
         p.start=Date.parse(x.interval?.startTime);

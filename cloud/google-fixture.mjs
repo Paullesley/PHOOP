@@ -46,5 +46,11 @@ async function mockGoogle(url,opts){
    return json({dataPoints:[{steps:{count:second?34:1200,interval:{startTime:new Date(Date.now()-(second?0:60000)).toISOString()}}}],
      nextPageToken:second?undefined:'next'});
  }
+ if(uri.pathname.includes('/exercise/')){
+   const start=new Date();
+   return json({dataPoints:[{exercise:{displayName:'Weight training',interval:{
+     startTime:start.toISOString(),endTime:new Date(+start+77*60000).toISOString()
+   }}}]});
+ }
  return json({dataPoints:[]});
 }
