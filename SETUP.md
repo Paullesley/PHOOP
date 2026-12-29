@@ -8,7 +8,7 @@ This guide creates one independent Tempo deployment. It is not a hosted shared s
 
 Install:
 
-- Node.js 20+
+- Node.js 22.13+
 - npm
 - Python 3
 - Git
@@ -22,6 +22,7 @@ Clone the repository and install pinned tools:
 
 ```sh
 npm ci
+npx playwright install chromium
 npx wrangler login
 ```
 
@@ -48,15 +49,10 @@ Arguments are available for automation:
 
 ```sh
 npm run setup -- --worker=your-tempo-name --app-url=https://your-tempo-name.example.workers.dev
-npm run setup -- --google-client-id=YOUR_CLIENT_ID
-npm run setup -- --google-client-secret=YOUR_CLIENT_SECRET
+npm run setup -- --google-client-file="/private/path/client.json"
 ```
 
-For an existing deployment, import the current owner key before setup:
-
-```sh
-npm run setup -- --owner-key=YOUR_EXISTING_OWNER_KEY
-```
+For an existing group, follow the [update instructions](ONLINE.md#updating-the-existing-deployment).
 
 Do not keep `.tempo-owner.json`, `.tempo-google.json`, Google secrets or downloaded credential JSON in Git. Reusing `.tempo-google.json` preserves the encryption box on repeated setup runs.
 
@@ -68,7 +64,7 @@ In Google Cloud:
 2. Add yourself under **Test users** while the project is testing.
 3. Create an OAuth **Web application** client.
 4. Add `https://YOUR_APP_URL/fitbit/callback` as an authorized redirect URI.
-5. Copy the client ID and secret into setup.
+5. After the first deployment, follow [Fitbit setup](FITBIT.md) to import the Google web client file.
 6. Before public use, review Google's Health API policies and data verification requirements.
 
 Never commit the client secret or downloaded Google JSON file.
@@ -90,9 +86,8 @@ Open the deployed URL and sign in with the owner key printed during setup.
 2. Create a single-use invite.
 3. Send the link through a private channel.
 4. The friend opens it, chooses **Join Tempo**, and saves their personal key.
-5. Both people choose nicknames.
-6. One friend creates an Add Friend code and the other accepts it.
-7. Sharing is not automatic. Each person selects fields and confirms sharing separately.
+5. The new member chooses a nickname in Friends and automatically connects with the existing profiles.
+6. Each person selects fields and confirms sharing separately.
 
 ## 6. Friend test
 
@@ -103,7 +98,7 @@ Have one outside tester perform setup from this guide. Record every question. If
 ```sh
 npm ci
 npm test
-npm run deploy
+npm run deploy -- --confirm-update=YOUR_WORKER_NAME
 ```
 
 Keep `.tempo-owner.json`, `.tempo.config.json`, Google credential JSON, exports and browser logs out of Git.

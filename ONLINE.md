@@ -6,11 +6,11 @@ Open the Tempo URL for your deployment in Safari or a desktop browser. The deplo
 
 ## Sign in and invite friends
 
-1. Run `npm run setup` once. Save the owner key printed by setup in a password manager. Anyone with it can sign in as the owner. Never send it to friends or paste it in chat.
+1. Use your saved Tempo key. If your original owner key was saved in Windows protected storage, open `My Tempo key.cmd` on that PC. For a new group, save the key printed during initial setup. Anyone with it can sign in as the owner. Never send it to friends or paste it in chat.
 2. Open Tempo and paste the key. Use **Friends** to choose your nickname. You can also use **More → Manage group** before creating your nickname.
 3. Create one invite link at a time under **More → Manage group**. Send it privately to one person. A link works once for 24 hours. Anyone with the link can use it first. Cancel unused links if needed.
 4. Each friend should open the link in their own browser, tap **Join Tempo**, then save the personal key shown once before continuing. On other devices, sign in with this personal key. Friends never need your owner key or a Cloudflare account.
-5. After both people create nicknames in Friends, tap **Add friend → Create invite code**. Send that code privately. The other person enters it under **Add friend**. Refresh Friends, verify the name and accept the request. Both accounts can now send individual summaries. Nothing is shared automatically.
+5. New group members appear in Friends after choosing a display name. To reconnect after removing someone or connect an older account, use **Add friend → Create invite code**. The other person enters the code under **Add friend**. Refresh Friends, verify their name and accept the request.
 6. Select a friend's card, choose **Share my week**, pick your fields, preview them and confirm. Optionally enable **Keep updating automatically when I open Tempo** and/or **Save 30-day history for this friend (keeps up to 35 days)** — both stay off unless you opt in for that friend. Use **Pause auto-sharing** to stop automatic refreshes, **Clear saved history** to delete saved history, or **Stop sharing** to turn off auto-sharing, clear history and withdraw the week immediately. Unchecking a field removes it from saved history. Removing a connection removes both shares and saved history. Already seen data cannot be recalled.
 
 ## Account sync
@@ -33,12 +33,20 @@ Open the Tempo URL for your deployment in Safari or a desktop browser. The deplo
 
 ## Updating the existing deployment
 
-Use `npm run setup`, `npm test` and `npm run deploy` from any supported terminal. The build reads only the digest into the Worker. Keep `cloud/bundle.mjs`, `.tempo-owner.json` and `.tempo.config.json` out of source control.
+Keep the existing local settings. For a fresh checkout of the original Windows deployment, run this once from that Windows profile after replacing the placeholders.
+
+```sh
+npm run setup -- --windows-owner --worker=YOUR_WORKER_NAME --app-url=https://YOUR_WORKER_URL
+```
+
+This copies only the owner digest into ignored local configuration. Google credential updates reuse the original Windows-protected encryption key. For portable setups restore the original ignored settings and encryption key from your own backup.
+
+Run `npm test` and `npm run build` locally. To publish an update, check the Worker name in `.tempo.config.json` and use `npm run deploy -- --confirm-update=YOUR_WORKER_NAME`. The deployment script supplies the Worker name to Wrangler. The tracked configuration uses a generic name.
 
 ## Typography
 
-Tempo uses each device's system font stack. It does not bundle commercial fonts or require external font assets.
+Tempo uses locally installed Proxima Nova and DIN Pro when available and falls back to system fonts. To supply licensed web fonts, set `TEMPO_FONT_DIR` to a folder containing the four WOFF2 files named in `cloud/build.mjs`.
 
 ## Local checks
 
-With Playwright available and CHROME_PATH set to a headless Chrome executable, run `npx --yes --package=wrangler@4.177.0 -c "node cloud/test-runtime.mjs"`. Tests use a temporary Worker copy, generated credentials and disposable local SQLite storage. They cover multi-device access, privacy, invitation expiry, revocation and persistence through a restart.
+Run `npm test` after installing Chromium with Playwright. Set `CHROME_PATH` to use another local Chromium executable. Tests use a temporary Worker copy, generated credentials and disposable local SQLite storage. They cover multi-device access, privacy, invitation expiry, revocation and persistence through a restart.

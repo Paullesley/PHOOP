@@ -8,7 +8,7 @@ The uploaded Tempo Worker uses `redirect: 'error'` to prevent Google requests fr
 2. Add `fetch_redirect_error` as an individual flag. Preserve the existing flags and date. Save and deploy the settings change. If the site already has that flag or uses a date on or after December 22, 2026, check for a different cause before changing anything.
 3. Keep the flag in your Windows project's `wrangler.toml` so the next deployment retains it. If the file is unchanged from the original upload, use the copy included here. Otherwise merge the flag into the existing top-level `compatibility_flags` array.
 
-No other files need to be deployed for the dashboard fix. If the dashboard does not offer this flag, use the Windows deployment steps below.
+No other files need to be deployed for the dashboard fix. If the dashboard does not offer this flag, use the deployment steps below.
 
 ## Verify the connection
 
@@ -27,8 +27,7 @@ The original app can show the same retry message for a rejected code, a missing 
 This repository contains the compatibility setting, improved diagnostics and tests. Deploy from a terminal logged into the Cloudflare account that owns the Worker.
 
 1. Back up the project and review local changes.
-2. Run `npm ci`, `npm test` and `npm run deploy`.
-
-4. Reload Tempo and retry the connection. Share only the visible error text if you need help. Keep keys, codes, Google client files and callback addresses private.
+2. Follow the [update instructions](ONLINE.md#updating-the-existing-deployment) to preserve the existing group and credentials.
+3. Reload Tempo and retry the connection. Share only the visible error text if you need help. Keep keys, codes, Google client files and callback addresses private.
 
 To roll back, restore the backed-up files and repeat the checks and deployment.

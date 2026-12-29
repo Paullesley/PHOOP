@@ -80,11 +80,21 @@ const circles=(()=>{
      return clean;
    });
  }
+ function nextExpiry(s){
+   let next=Infinity;
+   for(const code of s.codes)next=Math.min(next,code.expires);
+   for(const share of s.shares)next=Math.min(next,share.at+7*86400000);
+   for(const history of historyList(s)){
+     for(const row of history.days)next=Math.min(next,Date.parse(row.date)+historyDays*86400000);
+   }
+   return next;
+ }
  function prune(s,now){
    s.codes=s.codes.filter(x=>x.expires>now);
    s.shares=s.shares.filter(x=>x.at+7*86400000>now);
    const cutoff=now-historyDays*86400000;
-   s.histories=historyList(s).map(h=>({...h,days:h.days.filter(d=>Date.parse(d.date)>=cutoff)})).filter(h=>h.days.length);
+   s.histories=historyList(s).map(h=>({...h,days:h.days.filter(d=>Date.parse(d.date)>cutoff)})).filter(h=>h.days.length);
+   s.edges=s.edges.filter(e=>peer(s,e.from)&&peer(s,e.to));
  }
  function view(s,id,now){
    prune(s,now);
@@ -96,7 +106,9 @@ const circles=(()=>{
    for(const e of s.edges){
      if(e.from!==id&&e.to!==id)continue;
      const other=e.from===id?e.to:e.from;
-     const f={id:other,name:peer(s,other).name};
+     const profile=peer(s,other);
+     if(profile.pending)continue;
+     const f={id:other,name:profile.name};
      if(!e.accepted)(e.to===id?incoming:outgoing).push(f);
      else{
        const received=s.shares.find(x=>x.from===other&&x.to===id);
@@ -118,12 +130,11 @@ const circles=(()=>{
    if(req.action==='create'){
      const name=typeof req.name==='string'?req.name.trim():'';
      if(!name||name.length>30||/[<>\x00-\x1f]/.test(name))fail('Use a display name of 1–30 characters.');
-     if(s.people.some(p=>p.id!==id&&p.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))fail('Choose a different name for this group.');
+     if(me&&!me.pending)fail('This account already has a Friends profile.');
+     if(s.people.some(p=>p.id!==id&&!p.pending&&p.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))fail('Choose a different name for this group.');
      if(me){
        me.name=name;
        delete me.pending;
-       const personIndex=s.people.findIndex(p=>p.id===id);
-       if(personIndex>=0)s.people[personIndex]={id,name};
      }else{
        if(s.people.length>=60)fail('This private group is full.');
        s.people.push({id,name});
@@ -140,6 +151,7 @@ const circles=(()=>{
      s.codes=s.codes.filter(e=>e.owner!==id);
      return;
    }
+   if(me.pending)fail('Choose your display name first.');
    if(req.action==='invite'||req.action==='invalidate'){
      s.codes=s.codes.filter(c=>c.owner!==id);
      if(req.action==='invite')s.codes.push({owner:id,value:newCode(),expires:now+86400000});
@@ -163,6 +175,7 @@ const circles=(()=>{
      s.histories=historyList(s).filter(h=>!between(h,id,target));
      return;
    }
+   if(peer(s,target)?.pending)fail('Wait for this member to choose a display name.');
    if(req.action==='accept'&&edge.to===id&&!edge.accepted){edge.accepted=true;return;}
    if(!edge.accepted||!['share','revoke','setAuto','stopAuto','autoSync','clearHistory'].includes(req.action))fail('Both people must accept first.');
    if(req.action==='clearHistory'){
@@ -231,6 +244,6 @@ const circles=(()=>{
      s.histories=historyList(s).filter(h=>h.from!==id||h.to!==target);
    }
  }
- return {fresh,view,change,limits};
+ return {fresh,view,change,limits,nextExpiry};
 })();
 if(typeof module!=='undefined')module.exports=circles;

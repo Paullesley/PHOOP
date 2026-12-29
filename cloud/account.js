@@ -80,7 +80,7 @@
    const {group,member}=button.dataset;
    if(group==='backup'){
      show('Keep your key safe','<p>Save your personal key as the password for '+esc(location.host)+' in your password manager. Check that you can retrieve it before signing out. Never share it with friends.</p><p>'+
-       (account==='owner'?'Run npm run setup on the deployment machine to create or review setup. Save the printed owner key in a password manager.':'Only you received the key when you joined. If lost, export your log before ending this session. A new invitation cannot unlock old backups.')+
+       (account==='owner'?'Use the key saved at setup. If you originally used Windows protected storage, open My Tempo key.cmd on the original PC.':'Only you received the key when you joined. If lost, export your log before ending this session. A new invitation cannot unlock old backups.')+
        '</p><p>This confirmation stays on this device. Tempo cannot check your password manager.</p><button class="primary" data-group="saved">I saved my key in a password manager</button>');
      return;
    }

@@ -42,15 +42,15 @@ export class TempoCircle extends DurableObject {
         if(!sql.exec('DELETE FROM passes WHERE digest=? RETURNING id',inviteDigest).toArray().length) return false;
         id=crypto.randomUUID();
         sql.exec('INSERT INTO members VALUES(?,?,?)',id,keyDigest,now);
-          const stored=sql.exec('SELECT value FROM circle WHERE id=1').toArray()[0];
-          const state=stored?JSON.parse(stored.value):circles.fresh();
-          if(!state.people.some(p=>p.id==='owner'))state.people.push({id:'owner',name:'Owner'});
-          if(!state.people.some(p=>p.id===id))state.people.push({id,name:'New member',pending:true});
-          const existing=sql.exec("SELECT id FROM members WHERE id!='owner' AND id!=?",id).toArray().map(row=>row.id);
-          for(const other of ['owner',...existing]){
-            if(!state.edges.some(e=>(e.from===other&&e.to===id)||(e.from===id&&e.to===other)))state.edges.push({from:other,to:id,accepted:true});
-          }
-          sql.exec('INSERT OR REPLACE INTO circle VALUES(1,?)',JSON.stringify(state));
+        const stored=sql.exec('SELECT value FROM circle WHERE id=1').toArray()[0];
+        const state=stored?JSON.parse(stored.value):circles.fresh();
+        // An existing member may have deleted their Friends profile.
+        if(!stored)state.people.push({id:'owner',name:'Owner'});
+        for(const person of state.people){
+          state.edges.push({from:person.id,to:id,accepted:true});
+        }
+        state.people.push({id,name:'New member',pending:true});
+        sql.exec('INSERT OR REPLACE INTO circle VALUES(1,?)',JSON.stringify(state));
       }
       if(!id) return false;
       sql.exec('DELETE FROM sessions WHERE member=? AND digest NOT IN (SELECT digest FROM sessions WHERE member=? ORDER BY expires DESC LIMIT 4)',id,id);
@@ -117,7 +117,7 @@ export class TempoCircle extends DurableObject {
       this.sql.exec('INSERT OR REPLACE INTO circle VALUES(1,?)',JSON.stringify(state));
     }
     if(body.action!=='view'||!account) {
-      const next=Math.min(...state.codes.map(v=>v.expires),...state.shares.map(v=>v.at+604800000));
+      const next=circles.nextExpiry(state);
       if(Number.isFinite(next)) await this.ctx.storage.setAlarm(next);
       else await this.ctx.storage.deleteAlarm();
     }

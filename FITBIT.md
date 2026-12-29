@@ -21,10 +21,10 @@ https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly
 https://YOUR_APP_URL/fitbit/callback
 ```
 
-6. Download the client JSON into a private local folder outside OneDrive. Keep it out of chat and source control. With the original Windows profile and Wrangler signed in, run the following from the project folder in PowerShell, substituting the downloaded path.
+6. Download the client JSON into a private local folder outside OneDrive. Keep it out of chat and source control. After the first deployment, sign in to Wrangler and supply the downloaded file path to setup.
 
 ```sh
-npm run setup -- --google-client-id=YOUR_CLIENT_ID --google-client-secret=YOUR_CLIENT_SECRET --app-url=https://YOUR_APP_URL
+npm run setup -- --google-client-file="/private/path/client.json" --app-url=https://YOUR_APP_URL
 ```
 
 Setup writes the credentials as a Cloudflare Worker secret. Keep the downloaded Google JSON outside the repository. The browser never receives the client secret.

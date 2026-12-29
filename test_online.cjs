@@ -1,4 +1,6 @@
 'use strict';
+// Playwright 1.55 requires this to take service worker requests offline too.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS='1';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 async function run(root,key) {
  const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
@@ -19,12 +21,18 @@ async function run(root,key) {
  try {
    const host=await device(390);
    if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/tempo-login.png'});
-   await host.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+   await host.waitForFunction(()=>navigator.serviceWorker.controller!==null);
    const manifest=await host.evaluate(async()=> (await fetch(document.querySelector('link[rel=manifest]').href)).json());
    assert.equal(manifest.display,'standalone');
    assert.equal(manifest.start_url,'/');
-   await host.goto(root+'/offline.html');
-   await host.getByText('Waiting for a signal').waitFor();
+   await host.context().setOffline(true);
+   try {
+     const fallback=await host.reload();
+     assert.equal(fallback.fromServiceWorker(),true);
+     await host.getByText('Waiting for a signal').waitFor();
+   } finally {
+     await host.context().setOffline(false);
+   }
    await host.goto(root+manifest.start_url);
    await login(host,key);await more(host);
    await host.click('[data-group=list]');await host.click('[data-group=issue]');
@@ -121,6 +129,26 @@ async function run(root,key) {
    await host.click('[data-dismiss]');await friends(host);await host.waitForSelector('.selfbutton');
    await host.click('[data-social-action=view]');
    await host.waitForSelector('.friendcard');
+   await host.click('[data-social-action=select]');
+   await host.click('[data-social-action=remove]');
+   await host.click('[data-social-action=disconnect]');
+   await host.waitForSelector('[data-social-action=inviteMenu]');
+   await a.click('[data-social-action=view]');
+   await a.waitForSelector('.friendcard',{state:'detached'});
+   await host.click('[data-social-action=inviteMenu]');
+   await host.click('[data-social-action=invite]');
+   const friendCode=await host.locator('.invitevalue').textContent();
+   await host.click('[data-dismiss]');
+   await a.click('[data-social-action=inviteMenu]');
+   await a.fill('[name=code]',friendCode);
+   await a.click('form[data-social=request] .primary');
+   await a.waitForSelector('.friendrequest');
+   await host.click('[data-social-action=view]');
+   await host.click('[data-social-action=accept]');
+   await host.waitForSelector('.friendcard');
+   await a.click('[data-social-action=view]');
+   await a.waitForSelector('.friendcard');
+   console.log('Group join and approved reconnection passed.');
    await host.click('nav [data-tab=Home]');await host.click('[data-work=new]');
    await host.fill('[name=lift]','Squat');await host.fill('[name=kg]','100');await host.fill('[name=reps]','5');
    await host.click('#workout .primary');

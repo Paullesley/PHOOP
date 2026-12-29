@@ -12,16 +12,18 @@ import {createHash,randomBytes} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readdirSync} from 'node:fs';
 import {run} from '../test_online.cjs';
-import './build.mjs';
 const dir=mkdtempSync(join(tmpdir(),'tempo-cloud-test-'));
 const tool=process.env.PATH.split(delimiter).map(p=>resolve(p,'../wrangler/wrangler-dist/cli.js')).find(p=>existsSync(p));
 if(!tool) throw Error('Run with Wrangler on PATH.');
 const key='tempo_'+randomBytes(24).toString('hex');
 const digest=createHash('sha256').update(key).digest('hex');
-for(const f of ['worker.mjs','routes.mjs','storage.mjs','google.mjs','bundle.mjs']){
+process.env.TEMPO_OWNER_DIGEST=digest;
+process.env.TEMPO_TEST_DIR=dir;
+await import('./build.mjs');
+for(const f of ['worker.mjs','routes.mjs','storage.mjs','google.mjs']){
   let src=readFileSync('cloud/'+f,'utf8');
   if(f==='google.mjs')src=src.replace('=>fetch(url,','=>mockGoogle(url,')+'\n'+readFileSync('cloud/google-fixture.mjs','utf8');
-  writeFileSync(join(dir,f),src.replace(/^export const ownerDigest="[a-f0-9]+";/,'export const ownerDigest="'+digest+'";').replace('../friends-core.js','./friends-core.js'));
+  writeFileSync(join(dir,f),src.replace('../friends-core.js','./friends-core.js'));
 }
 writeFileSync(join(dir,'friends-core.js'),readFileSync('friends-core.js'));
 const config=readFileSync('wrangler.toml','utf8').replaceAll('\r','').replace('[build]\ncommand = "node cloud/build.mjs"','')
@@ -77,9 +79,20 @@ await withServer(async (act,url)=>{
   await act('friends','view',{},member,'owner',401);
   const page=await fetch(url,{headers:{Cookie:member}});
   memberID=(await page.text()).match(/data-account="([^"]+)"/)[1];
+  assert.equal((await act('friends','view',{},member,memberID)).snapshot.me.pending,true);
+  assert.equal((await act('friends','view',{},owner,'owner')).snapshot.friends.length,0);
+  await act('friends','setAuto',{target:memberID,fields:['steps']},owner,'owner',400);
   await act('friends','create',{name:'One'},member,memberID);
   assert.equal((await act('friends','view',{},owner,'owner')).snapshot.friends.length,1);
   assert.equal((await act('friends','view',{},member,memberID)).snapshot.friends.length,1);
+  // Deleting a Friends profile keeps the login, but future joins must skip it.
+  const previous=await act('session','join',{key:await issue()});
+  await act('friends','create',{name:'Previous'},previous.session,previous.account);
+  await act('friends','removeProfile',{},previous.session,previous.account);
+  const newcomer=await act('session','join',{key:await issue()});
+  const named=await act('friends','create',{name:'Newcomer'},newcomer.session,newcomer.account);
+  assert.deepEqual(named.snapshot.friends.map(f=>f.name).sort(),['One','Owner']);
+  for(const user of [previous,newcomer])await act('group','remove',{target:user.account},owner,'owner');
   const google=(action,params={},status=200)=>act('fitbit',action,params,member,memberID,status);
   assert.equal((await google('status')).configured,true);
   await act('fitbit','begin',{},member,'owner',401);

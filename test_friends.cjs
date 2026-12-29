@@ -70,6 +70,7 @@ function coreTest(){
  const day10=later+10*86400000;
  assert.equal(rules.view(d,'bob',day10).friends[0].received,undefined);
  assert.equal(rules.view(d,'bob',day10).friends[0].receivedHistory.days.length,25);
+ assert.equal(rules.nextExpiry(d),Date.parse(month[5].date)+35*86400000);
  // Switching fields strips previously saved fields from history immediately.
  const sleepWeek=Array.from({length:7},(_,i)=>({date:new Date(later-(6-i)*86400000).toISOString().slice(0,10),sleep:450}));
  apply('ann','setAuto',{target:'bob',fields:['sleep'],saveHistory:true,packet:sleepWeek},later);

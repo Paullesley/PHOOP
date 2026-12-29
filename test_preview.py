@@ -20,7 +20,8 @@ class PreviewTests(unittest.TestCase):
                 for path in ("/capture.py", "/client.json", "/.git/config", "/../index.html"):
                     with self.assertRaises(HTTPError) as result:
                         urlopen(host + path, timeout=3)
-                    self.assertEqual(result.exception.code, 404)
+                    with result.exception as response:
+                        self.assertEqual(response.code, 404)
             finally:
                 server.shutdown()
                 thread.join()

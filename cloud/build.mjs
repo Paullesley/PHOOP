@@ -38,5 +38,22 @@ for(const path of ['/index.html','/login.html']){
   files[path]=files[path].replace('</head>','<link rel="manifest" href="/tempo.webmanifest"><link rel="apple-touch-icon" href="/tempo-180.png"><link rel="icon" href="/tempo-192.png"></head>')
     .replace('img-src data:;', "img-src 'self' data:; manifest-src 'self'; worker-src 'self';");
 }
-writeFileSync(new URL('bundle.mjs',import.meta.url),'export const ownerDigest='+JSON.stringify(digest)+';\nexport default '+JSON.stringify(files)+';\n');
+if (process.env.TEMPO_FONT_DIR) {
+  for (const [alias,name] of [
+    ['Proxima Nova Regular','ProximaNova-Regular'],
+    ['Proxima Nova Semibold','ProximaNova-Semibold'],
+    ['Proxima Nova Bold','ProximaNova-Bold'],
+    ['DINPro Bold','DINPro-Bold']
+  ]) {
+    const path='/'+name+'.woff2';
+    const binary=readFileSync(join(process.env.TEMPO_FONT_DIR,name+'.woff2'));
+    if(binary.toString('ascii',0,4)!=='wOF2') throw Error('Expected WOFF2 for '+name);
+    files[path]=binary.toString('base64');
+    const prefix='local("'+alias+'")';
+    if(!files['/mobile.css'].includes(prefix)) throw Error('Missing font entry for '+alias);
+    files['/mobile.css']=files['/mobile.css'].replace(prefix,'url("'+path+'") format("woff2"),'+prefix);
+  }
+}
+const output=process.env.TEMPO_TEST_DIR?join(process.env.TEMPO_TEST_DIR,'bundle.mjs'):new URL('bundle.mjs',import.meta.url);
+writeFileSync(output,'export const ownerDigest='+JSON.stringify(digest)+';\nexport default '+JSON.stringify(files)+';\n');
 console.log('Tempo web files: '+Object.keys(files).join(' '));

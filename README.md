@@ -28,7 +28,7 @@ All figures and readings in these screenshots are synthetic. The `Personal` and 
 
 Each group pays for its own accounts. Cloudflare Workers Free and Durable Objects Free usage may be enough for a small pilot, but limits and pricing can change. Google OAuth projects are subject to Google's verification and testing policies. Do not publish health data to a public audience.
 
-There is no app-store binary, paid service or central Tempo account system. The operator of a deployment controls its data and should tell members that facts explicitly.
+There is no app-store binary, paid service or central Tempo account system. The operator of a deployment controls its data and should explain that access to members.
 
 ## Fresh setup
 
@@ -38,16 +38,15 @@ For existing deployments, see [ONLINE.md](ONLINE.md).
 
 ## Development
 
-Requirements: Node.js 20 or newer, npm, and Python 3 for the capture tests.
+Use Node.js 22.13 or newer for the SQLite tests, npm and Python 3. Run the checks before configuring a new group.
 
 ```sh
 npm ci
-npm run setup
+npx playwright install chromium
 npm test
-npm run deploy -- --confirm-new-deployment=your-worker-name
 ```
 
-Wrangler and Playwright are pinned in `package.json`. Setup and deploy do not require PowerShell or a Windows PC.
+Open `index.html` for the offline demo. Windows users can launch `Preview on iPhone.cmd` on a trusted private network or `Start Friends.cmd` for a local browser test. The optional `My Tempo key.cmd` viewer works on the Windows profile that originally protected the owner key.
 
 ## Privacy and security
 

@@ -136,7 +136,7 @@ function friendsPage(){
  const request=(p,incoming)=>`<div class="friendrequest">${avatar(p)}<b>${esc(p.name)}</b>
  ${incoming?socialButton('Accept','accept',p.id):''}${socialButton(incoming?'Decline':'Cancel','disconnect',p.id,'ftext')}</div>`;
  return heading+`<div class="flex friendtoolbar">${socialButton(avatar(state.me)+'<span>'+esc(state.me.name)+'</span>','account','','selfbutton')}
- ${onlineFriends?'':socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
+ ${socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
  (state.incoming.length?section('Requests',state.incoming.map(f=>request(f,true)).join('')):'')+
  (state.outgoing.length?section('Awaiting approval',state.outgoing.map(f=>request(f,false)).join('')):'')+
  `<div class="flex"><h3>Shared weeks · ${state.friends.length} friends</h3>${socialButton('Refresh','view','','ftext')}</div>`+
