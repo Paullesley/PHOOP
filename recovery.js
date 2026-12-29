@@ -1,6 +1,6 @@
 'use strict';
 // Version the model and its inclusion rules together. Never train on a check-in.
-const REC_VERSION='R2', BASE_DAYS=28, MIN_NIGHTS=14, MORNING=4*60*minute;
+const REC_VERSION='R2', BASE_DAYS=28, MIN_NIGHTS=14, MIN_RECENT=4, MORNING=4*60*minute;
 function nightProblem(r){
  const s=r.sleep;
  if(r.conflict)return 'Conflicting sleep or heart records. Check the source in Data lab.';
@@ -25,7 +25,7 @@ function estimateRecovery(row,all,goal){
  const info={count,recentCount,baseH:count?Math.exp(median(hs)):null,baseR:median(rs),
   hrv:row[NIGHT],rhr:row[RHR],windows:row.windows,expected:row.expected,minutes:row.minutes,goal,score:null};
  const problem=nightProblem(row)||(count<MIN_NIGHTS?'Building your baseline. At least 14 qualifying prior nights are needed.':
-   recentCount<4?'Needs four qualifying nights in the past seven days.':'');
+   recentCount<MIN_RECENT?'Needs four qualifying nights in the past seven days.':'');
  if(problem)return {...info,problem};
  const h=10*scaledChange(Math.log(row[NIGHT]),hs,.10);
  const r=-8*scaledChange(row[RHR],rs,3);

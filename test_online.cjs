@@ -34,7 +34,13 @@ async function run(root,key) {
      await host.context().setOffline(false);
    }
    await host.goto(root+manifest.start_url);
-   await login(host,key);await more(host);
+   await login(host,key);
+   await host.waitForSelector('.fit-welcome');
+   if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/welcome.png'});
+   await host.click('.fit-welcome');
+   await host.waitForSelector('[data-fit=begin]');
+   await host.click('[data-dismiss]');
+   await more(host);
    await host.click('[data-group=list]');await host.click('[data-group=issue]');
    const invite=await host.locator('.group-code').inputValue();
    assert.ok(invite.startsWith(root+'/#join_'));
@@ -210,9 +216,15 @@ async function run(root,key) {
      console.log(await host.locator('body').innerText().then(v=>v.slice(-300)),errors);throw e;
    });
    assert.equal(await host.evaluate(()=>data.streams.steps.pts.reduce((n,x)=>n+x.v,0)),1234);
+   assert.match(await host.locator('#fitHome').textContent(),/Last sync/);
+   assert.match(await host.locator('.baseline').textContent(),/0 \/ 14/);
+   if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/fit-home.png'});
    await host.evaluate(()=>{writeDay({workouts:[]});render();});
    await host.click('[data-device]');
    assert.equal(await host.inputValue('#detected select'),'Strength');
+   await host.selectOption('#detected select','Running');
+   assert.equal(await host.locator('.set-hint').isVisible(),false);
+   await host.selectOption('#detected select','Strength');
    await host.check('#detected [value="8"]');
    if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/review.png'});
    await host.click('#detected .primary');

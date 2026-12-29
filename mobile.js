@@ -43,18 +43,35 @@ function activities(r){
  const workouts=(current().workouts||[]).map((w,i)=>({time:w.time,html:activity(w.type==='Strength'?'Strength':'cardio','#21b5ff',esc(w.type),w.time+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':w.km?num(w.km)+' km':w.effort+'/10',`data-work="${i}"`)}));
  for(const [i,w] of r.exercise.entries()){
    if(!(w.end>w.t)||(current().workouts||[]).some(log=>matchesFitbit(r.d,w,log)))continue;
-   workouts.push({time:clock(w.t),html:activity('cardio','#21b5ff',esc(w.label),clock(w.t)+' · Fitbit · Rate effort',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
+   const logo=detectedSport(w.label)==='Strength'?'Strength':'cardio';
+   workouts.push({time:clock(w.t),html:activity(logo,'#8be8d2',esc(w.label),clock(w.t)+' · Fitbit · Rate effort',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
  }
  if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#bedfff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
- return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||'<p>No activities logged yet. Use + to add one.</p>';
+ return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||
+   link('Log a workout','Strength','data-work="new"')+link('Log sleep','Sleep','data-open="manualSleep"');
+}
+function baselineProgress(a,compact=false){
+ const building=a.count<MIN_NIGHTS;
+ const target=building?MIN_NIGHTS:MIN_RECENT;
+ const nights=building?a.count:a.recentCount;
+ const title=building?'Recovery baseline':'Recent nights';
+ const detail=building?`Qualifying nights in the previous ${BASE_DAYS} days`:'Qualifying nights in the previous 7 days';
+ const content=`<span class="baseline-head"><strong>${title}</strong><span>${nights} / ${target}</span></span>
+   <span class="night-track" aria-hidden="true">${Array.from({length:target},(_,i)=>`<i class="${i<nights?'filled':''}"></i>`).join('')}</span>
+   <small>${detail}</small>`;
+ return compact?button(content,'data-tab="Recovery"','card baseline'):`<div class="baseline">${content}</div>`;
 }
 function home(r){
- const rec=needsRating(r)?null:(current().trial?.pair?.score??recovery(r).score),load=loadScore(r.d),stress=current().check?.stress;
+ const estimate=recovery(r);
+ const rec=needsRating(r)?null:(current().trial?.pair?.score??estimate.score),load=loadScore(r.d),stress=current().check?.stress;
+ const building=!data.sample&&!data.manual&&!current().trial?.pair&&(estimate.count<MIN_NIGHTS||estimate.recentCount<MIN_RECENT);
  const seen=vitals.filter(id=>finite(r[id])).length;
  const color=rec==null?'#777':rec>=67?'#14e785':rec>=34?'#ffdb57':'#ff637a';
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#1bdcba'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
- return `<div class="dials">${dial('Sleep',goalPct(r),'#bddfff')}${dial('Recovery',rec,color)}${dial('Strain',load.score,'#16a8ff')}</div>
+ return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
+ <div class="dials">${dial('Sleep',goalPct(r),'#bddfff')}${dial('Recovery',rec,color)}${dial('Strain',load.score,'#16a8ff')}</div>
+ ${building?baselineProgress(estimate,true):''}
  <div class="monitors">
  ${button(`<span>Health monitor ${arrow}</span><div><strong>${seen}<small> / 5</small></strong><i class="healthicon">${icon('Health',26)}</i></div><small>Metrics recorded</small>`,'data-tab="Health"','panel')}
  ${button(`<span>Stress monitor ${arrow}</span><div><strong>${stressText}</strong>${gauge}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
@@ -86,6 +103,11 @@ const compareLink=()=>link('Is the score useful?','chart','data-tab="Validation"
 function recoveryView(r){
  const t=current().trial,live=r.d===day(Date.now())&&!data.sample;
  const a=recovery(r);
+ const building=a.count<MIN_NIGHTS||a.recentCount<MIN_RECENT;
+ const progress=building&&!data.manual?baselineProgress(a):'';
+ const guide=data.manual?
+   (tempoAccount?link('Fitbit settings','Health','data-fit="open"'):link('Import a snapshot','import','data-open="source"')):'';
+ const help=`<p>Wear your tracker overnight. A night counts with staged sleep, resting heart rate and enough HRV readings. The first estimate needs ${MIN_NIGHTS} earlier nights, including ${MIN_RECENT} in the last week.</p>`;
  if(needsRating(r)){
    return section('Morning check',`<h2>How recovered do you feel?</h2>
    <p>Rate yourself before checking any wearable scores. This answer tests Tempo and never enters the calculation.</p>
@@ -93,7 +115,8 @@ function recoveryView(r){
    <div class="ratings">${[1,2,3,4,5].map(n=>`<label><input name="rating" type="radio" value="${n}" required><span>${n}</span></label>`).join('')}</div></fieldset>
    <p>Save once per wake day. For a match, import within four hours of waking. This saves your rating, the first eligible score, sleep minutes and goal in your browser.</p>
    <button class="primary">Save morning rating</button></form>
-   ${button('Skip today and show estimate','data-skiptrial','skiptrial')}`)+section('Personal test',muscleLink()+compareLink());
+   ${button(a.score==null?'Skip today’s rating':'Skip today and show estimate','data-skiptrial','skiptrial')}`)+
+   (a.score==null?section('Recovery progress',progress+help+guide):'')+section('Personal test',muscleLink()+compareLink());
  }
  const plus=x=>Math.abs(x)<.05?'0':(x>0?'+':'')+num(x);
  const test=t?.pair;
@@ -107,7 +130,7 @@ function recoveryView(r){
  const details=a.score!=null?`<div class="big">${a.score}<small> / 100 · experimental</small></div>
    <p>${data.sample?'Simulated readings. ':''}Points relative to a starting value of 65. A higher score suggests better recovery. It cannot certify readiness to train.</p>
    ${item('HRV',plus(a.h))}${item('Resting heart rate',plus(a.r))}${item('Sleep vs goal',plus(a.sleep))}`:
-   `<p>${a.problem}</p><p>Use <code>python capture.py --recovery</code> to include baseline history.</p>`;
+   progress+`<p>${a.problem}</p>`+(building?help:'')+guide;
  return (test?section('Personal test',morning+muscleLink()+compareLink()):'')+
    (test&&data.manual?'<p>Import the snapshot again for the individual readings.</p>':section('Tempo R2 · current estimate',details))+
    (!test?section('Personal test',morning+muscleLink()+compareLink()):'')+
@@ -223,6 +246,7 @@ function go(next,root=false){
  if(root||next==='Home')back=[];
  else if(next!==tab)back.push(tab);
  tab=next;render();window.scrollTo(0,0);
+ globalThis.tempoFit?.apply();
 }
 function setData(next){
  const d=next.dates.map(x=>summary(next,x));
@@ -409,7 +433,7 @@ document.addEventListener('submit',e=>{
  if(f.id==='meal'&&tab!=='Nutrition')go('Nutrition');
 });
 sheet.addEventListener('input',e=>{
- if(e.target.name==='type')toggleSport();
+ if(e.target.name==='type'&&e.target.form?.id==='workout')toggleSport();
  else if(e.target.closest('#sets'))updateVolume();
 });
 document.addEventListener('click',e=>{

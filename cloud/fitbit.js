@@ -4,7 +4,8 @@ globalThis.tempoFit=(()=>{
  const pref=accountKey('tempo.fit.paused');
  const ret=new URL(location.href).searchParams.get('fitbit');
  if(ret)history.replaceState(null,'',location.pathname);
- let state,working=false,status='',note='',progress='',epoch=0,last=0,waiting=null;
+ let state,working=false,note='',progress='',epoch=0,last=0,waiting=null;
+ let checkedAt=0,historyDate='',checkFailed=false;
  let paused=false;
  try{paused=localStorage.getItem(pref)==='yes';}catch{}
  const notice={
@@ -23,18 +24,48 @@ globalThis.tempoFit=(()=>{
    permissions:'Grant at least one read permission to continue.'
  };
  const panelOpen=()=>sheet.open&&sheet.querySelector('[data-fit-panel]');
+ function timestamp(time){
+   const date=day(time);
+   return (date===day(Date.now())?'':shortDate(date)+' · ')+clock(time);
+ }
+ function connection(){
+   if(checkFailed)return 'Check connection';
+   if(!state)return 'Checking…';
+   if(!state.configured)return 'Setup needed';
+   if(state.reconnect)return 'Reconnect';
+   if(!state.connected)return 'Connect';
+   if(historyDate)return 'History · '+shortDate(historyDate);
+   if(paused)return 'Paused';
+   return 'Connected';
+ }
+ function syncTime(){
+   if(historyDate)return 'Automatic sync paused';
+   if(data.fitbit&&data.hasReadings)return 'Last sync '+timestamp(data.captured);
+   if(checkedAt)return 'Last checked '+timestamp(checkedAt);
+   return '';
+ }
  function paint(){
-   const text=progress||status||(state?.reconnect?'Reconnect':state?.connected?paused?'Paused':'Connected':state?.configured===false?'Setup needed':'Connect');
+   const text=progress||connection();
    document.querySelectorAll('[data-fit-status]').forEach(x=>x.textContent=text);
-   if(tab==='Home'&&!data.sample&&(state?.reconnect||note||progress||data.fitbit)){
-     let badge=el('fitNote');
-     if(!badge){badge=document.createElement('button');badge.id='fitNote';badge.dataset.fit='open';el('main').append(badge);}
-     badge.textContent='Fitbit · '+(progress||note||text);
-   }else el('fitNote')?.remove();
+   const home=el('fitHome');
+   if(!home)return;
+   const invite=state?.configured&&!state.connected&&!checkFailed&&!note;
+   if(invite&&!Object.keys(personal.days).length){
+     home.innerHTML=act(`<span class="pair-art" aria-hidden="true">${icon('Health',32)}</span>
+       <strong>Connect your Fitbit</strong><small>Bring sleep, heart rate and workouts into Tempo.</small>
+       <span class="pair-link">Set up with Google ${arrow}</span>`,'open','fit-welcome');
+     return;
+   }
+   const detail=progress||note||syncTime();
+   const label=invite?'Connect Fitbit':state?.reconnect?'Reconnect Fitbit':'Fitbit';
+   const subtitle=detail||(invite?'Set up with Google':connection());
+   const tone=note||state?.reconnect||checkFailed?'warning':state?.connected&&!paused?'ready':'';
+   home.innerHTML=act(`<i aria-hidden="true"></i><b>${label}</b><span>${esc(subtitle)}</span>${arrow}`,'open','fit-line '+tone);
  }
  const act=(label,k,cls='listrow')=>button(label,'data-fit="'+k+'"',cls);
  function panel(){
    let body='<div data-fit-panel><p class="fitstatus" data-fit-status></p>'+(note?'<p role="alert">'+esc(note)+'</p>':'');
+   if(state?.connected&&syncTime())body+='<p>'+esc(syncTime())+'</p>';
    if(!state)body+=act('Retry','open');
    else if(!state.configured)body+='<p>Your group needs a Google Health web client before you can connect your tracker. No billing setup is needed in Tempo. Manual imports remain available under Data source.</p>';
    else if(!state.connected||state.reconnect)body+=
@@ -104,7 +135,7 @@ globalThis.tempoFit=(()=>{
    if(history)go('Home',true);
  }
  function pause(value=true){
-   paused=value;epoch++;waiting=null;progress='';status='';note='';
+   paused=value;epoch++;waiting=null;progress='';historyDate='';note='';checkedAt=0;
    try{localStorage.setItem(pref,value?'yes':'no');}catch{}
    paint();
  }
@@ -120,7 +151,7 @@ globalThis.tempoFit=(()=>{
        try{capture.streams[kind]=await stream(kind,through,run);}
        catch(e){
          if(run!==epoch)return;
-         if(e.status===428){state.reconnect=true;status='Reconnect';throw e;}
+         if(e.status===428){state.reconnect=true;throw e;}
          if(![400,403,404,429,500,502,503,504].includes(e.status))throw e;
          capture.errors[kind]=e.message;
        }
@@ -133,8 +164,10 @@ globalThis.tempoFit=(()=>{
      next.fitbit=true;
      const missing=Object.keys(next.errors).length;
      const hasData=Object.values(next.streams).some(x=>x.pts.length);
-     note=!hasData?'No readings returned yet. Sync your tracker in Google Health.':missing?missing+' streams unavailable. See Data lab.':'';
-     status=history?'History · '+shortDate(through):'Checked '+clock(Date.now());
+     next.hasReadings=hasData;
+     checkedAt=next.captured;
+     historyDate=history?through:'';
+     note=missing?missing+' streams unavailable. See Data lab.':!hasData?'Waiting for readings. Sync in Google Health.':'';
      if(hasData||!data.fitbit||history)waiting={next,through,history};
    }catch(e){if(run===epoch)note=e.status?e.message:'Sync interrupted. Try again.';}
    finally{working=false;progress='';paint();apply();if(panelOpen())panel();}
@@ -142,12 +175,16 @@ globalThis.tempoFit=(()=>{
  async function check(open=false,reopen=false){
    try{
      state=await api('status');
-     if(!state.connected&&data.fitbit)setData(personalView());
-     if(state.reconnect)status='Reconnect';else if(status==='Reconnect')status='';
+     if(checkFailed)note='';
+     checkFailed=false;
+     if(!state.connected){
+       historyDate='';checkedAt=0;waiting=null;
+       if(data.fitbit)setData(personalView());
+     }
      if(open){panel();return;}
      const wait=reopen?30000:900000;
      if(state.connected&&!state.reconnect&&!paused&&!data.sample&&(data.manual||data.fitbit)&&Date.now()-last>=wait)await sync();
-   }catch{note='Could not check the Fitbit connection.';if(open)panel();}
+   }catch{checkFailed=true;note='Could not check the Fitbit connection.';if(open)panel();}
    paint();
  }
  document.addEventListener('click',async e=>{
@@ -165,8 +202,9 @@ globalThis.tempoFit=(()=>{
      if(k==='pause'){pause();sheet.close();setData(personalView());}
      if(k==='disconnect')show('Disconnect Fitbit?', '<p>This removes the Google connection on all devices and clears live readings here. Saved logs, snapshots and shared summaries have separate deletion controls.</p>'+act('Disconnect and revoke','confirm','danger'));
      if(k==='confirm'){
-       const reply=await api('disconnect');pause();state=null;sheet.close();
+       const reply=await api('disconnect');pause();state={configured:true,connected:false};sheet.close();
        if(data.fitbit)setData(personalView());
+       paint();
        if(!reply.revoked)show('Connection removed','<p>Also remove Tempo under <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener">Google connections</a>. Google could not confirm revocation.</p>');
      }
      if(k==='refresh'||k==='history'){
@@ -182,7 +220,9 @@ globalThis.tempoFit=(()=>{
  });
  sheet.addEventListener('close',apply);modal.addEventListener('close',apply);
  const auto=(reopen=false)=>{
-   if(!document.hidden&&!working&&!paused&&state?.connected&&!state.reconnect){
+   if(document.hidden||working)return;
+   if(checkFailed||!state){check();return;}
+   if(!paused&&state.connected&&!state.reconnect){
      apply();
      if(Date.now()-last>=(reopen?30000:900000))check(false,reopen);
    }
@@ -194,5 +234,5 @@ globalThis.tempoFit=(()=>{
  if(ret==='linked'){pause(false);savePersonalMode();if(data.sample)setData(personalView());}
  else if(ret)note=Object.hasOwn(notice,ret)?notice[ret]:notice.retry;
  check(!!note);
- return {paint,pause,isSyncing:()=>working};
+ return {paint,pause,apply,isSyncing:()=>working};
 })();

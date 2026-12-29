@@ -92,7 +92,7 @@ const path=require('node:path'),assert=require('node:assert/strict');
    await page.click('#mode');await page.click('#personal');
    assert.equal(await page.locator('#mode').textContent(),'Personal');
    assert.equal(await page.locator('.dial b').first().textContent(),'—');
-   await page.click('[data-open="add"]');await page.click('[data-open="manualSleep"]');
+   await page.click('[data-open="add"]');await page.click('#sheet [data-open="manualSleep"]');
    await page.fill('[name=start]','23:00');await page.fill('[name=end]','07:00');
    await page.fill('[name=awake]','500');await page.click('#manualSleep .primary');
    await page.waitForSelector('#sleepError:not(:empty)');
