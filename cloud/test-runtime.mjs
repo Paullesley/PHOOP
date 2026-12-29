@@ -78,6 +78,8 @@ await withServer(async (act,url)=>{
   const page=await fetch(url,{headers:{Cookie:member}});
   memberID=(await page.text()).match(/data-account="([^"]+)"/)[1];
   await act('friends','create',{name:'One'},member,memberID);
+  assert.equal((await act('friends','view',{},owner,'owner')).snapshot.friends.length,1);
+  assert.equal((await act('friends','view',{},member,memberID)).snapshot.friends.length,1);
   const google=(action,params={},status=200)=>act('fitbit',action,params,member,memberID,status);
   assert.equal((await google('status')).configured,true);
   await act('fitbit','begin',{},member,'owner',401);
@@ -122,9 +124,6 @@ await withServer(async (act,url)=>{
   const again=await act('fitbit','begin',{},owner,'owner');
   assert.match(await callback(owner,new URL(again.url).searchParams.get('state')),/different/);
   assert.equal((await act('fitbit','status',{},owner,'owner')).connected,false);
-  const code=(await act('friends','invite',{},owner,'owner')).snapshot.code.value;
-  await act('friends','request',{code},member,memberID);
-  await act('friends','accept',{target:memberID},owner,'owner');
   const packet=Array.from({length:7},(_,i)=>({date:new Date(Date.now()-(6-i)*86400000).toISOString().slice(0,10),steps:1700+i}));
   await act('friends','share',{target:memberID,packet},owner,'owner');
   expired=await issue();

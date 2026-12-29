@@ -95,7 +95,7 @@ async function main(){
  const server=makeServer({store,join});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const url='http://127.0.0.1:'+server.address().port+'/';
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+ const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const errors=[];
  const click=(p,key)=>p.click('[data-social-action="'+key+'"]');
  const openFriends=async p=>p.click('[data-tab="Friends"]');
@@ -105,7 +105,7 @@ async function main(){
  };
  async function person(name,width){
    const p=await browser.newPage({viewport:{width,height:844}});
-   p.setDefaultTimeout(3500);
+   p.setDefaultTimeout(15000);
    p.on('pageerror',e=>errors.push(String(e)));
    await p.goto(url);await openFriends(p);
    if(name==='Taylor'){

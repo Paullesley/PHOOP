@@ -2,6 +2,8 @@
 
 This guide creates one independent Tempo deployment. It is not a hosted shared service: each friend group uses its own Cloudflare account, Google project and keys.
 
+> **Do not use this setup to modify an existing live deployment.** It creates a new independent group and owner identity unless you explicitly import the existing owner digest. Google OAuth encryption must retain the existing box.
+
 ## 1. Prerequisites
 
 Install:
@@ -50,6 +52,14 @@ npm run setup -- --google-client-id=YOUR_CLIENT_ID
 npm run setup -- --google-client-secret=YOUR_CLIENT_SECRET
 ```
 
+For an existing deployment, import the current owner key before setup:
+
+```sh
+npm run setup -- --owner-key=YOUR_EXISTING_OWNER_KEY
+```
+
+Do not keep `.tempo-owner.json`, `.tempo-google.json`, Google secrets or downloaded credential JSON in Git. Reusing `.tempo-google.json` preserves the encryption box on repeated setup runs.
+
 ## 3. Google OAuth
 
 In Google Cloud:
@@ -69,7 +79,7 @@ Run:
 
 ```sh
 npm test
-npm run deploy
+npm run deploy -- --confirm-new-deployment=YOUR_WORKER_NAME
 ```
 
 Open the deployed URL and sign in with the owner key printed during setup.

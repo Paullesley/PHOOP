@@ -7,7 +7,8 @@
     "setup": "node scripts/setup.mjs",
     "build": "node cloud/build.mjs",
     "test": "node scripts/test.mjs",
-    "deploy": "node scripts/deploy.mjs"
+    "deploy": "node scripts/deploy.mjs",
+    "friends": "node friends-server.cjs"
   },
   "devDependencies": {
     "playwright": "1.55.0",

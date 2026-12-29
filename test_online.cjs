@@ -119,12 +119,7 @@ async function run(root,key) {
    assert.ok(await a.evaluate(()=>Object.keys(personal.days).length>0));
    // End-to-end #6: automatic per-friend sharing opt-in, auto-update on new workout, pause & stop.
    await host.click('[data-dismiss]');await friends(host);await host.waitForSelector('.selfbutton');
-   await host.click('[data-social-action=inviteMenu]');await host.click('[data-social-action=invite]');
-   const friendCode=await host.locator('.invitevalue').textContent();
-   await host.click('[data-dismiss]');
-   await a.click('[data-social-action=inviteMenu]');await a.fill('[name=code]',friendCode);
-   await a.click('form[data-social=request] .primary');await a.waitForSelector('.friendrequest');
-   await host.click('[data-social-action=view]');await host.click('[data-social-action=accept]');
+   await host.click('[data-social-action=view]');
    await host.waitForSelector('.friendcard');
    await host.click('nav [data-tab=Home]');await host.click('[data-work=new]');
    await host.fill('[name=lift]','Squat');await host.fill('[name=kg]','100');await host.fill('[name=reps]','5');
@@ -138,6 +133,7 @@ async function run(root,key) {
    await host.click('[data-social-action=confirmShare]');
    await host.getByText('Auto-sharing',{exact:true}).waitFor();
    await a.click('[data-social-action=view]');
+   await a.waitForFunction(()=>document.querySelector('.friendcard')?.textContent?.includes('Updated '));
    assert.match(await a.locator('.friendcard').textContent(),/Updated /);
    await a.click('[data-social-action=select]');
    await a.waitForSelector('.fchart');

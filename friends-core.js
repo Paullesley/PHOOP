@@ -90,7 +90,7 @@ const circles=(()=>{
    prune(s,now);
    const person=peer(s,id);
    if(!person)return null;
-   const me={name:person.name,id};
+   const me={name:person.name,id,...(person.pending?{pending:true}:{})};
    const code=s.codes.find(x=>x.owner===id);
    const friends=[],incoming=[],outgoing=[];
    for(const e of s.edges){
@@ -116,12 +116,18 @@ const circles=(()=>{
    prune(s,now);
    const me=peer(s,id),target=req.target;
    if(req.action==='create'){
-     if(me)fail('This browser already has a profile.');
      const name=typeof req.name==='string'?req.name.trim():'';
      if(!name||name.length>30||/[<>\x00-\x1f]/.test(name))fail('Use a display name of 1–30 characters.');
-     if(s.people.some(p=>p.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))fail('Choose a different name for this group.');
-     if(s.people.length>=60)fail('This private group is full.');
-     s.people.push({id,name});
+     if(s.people.some(p=>p.id!==id&&p.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))fail('Choose a different name for this group.');
+     if(me){
+       me.name=name;
+       delete me.pending;
+       const personIndex=s.people.findIndex(p=>p.id===id);
+       if(personIndex>=0)s.people[personIndex]={id,name};
+     }else{
+       if(s.people.length>=60)fail('This private group is full.');
+       s.people.push({id,name});
+     }
      return;
    }
    if(!me)fail('This profile is unavailable. Refresh Friends.');

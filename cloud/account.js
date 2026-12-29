@@ -67,7 +67,7 @@
    const memberRows=data.members.map(m=>'<div class="group-member"><span>'+esc(m.name||'Member · '+m.id.slice(0,6))+
      '<br><small>Joined '+new Date(m.joined).toLocaleDateString()+'</small></span><button data-group="prompt" data-member="'+m.id+'">Remove</button></div>').join('');
    const pending=data.pending.map((p,i)=>'<div class="group-member"><span>Invite '+(i+1)+'<br><small>Expires '+new Date(p.expires).toLocaleString()+'</small></span><button data-group="cancel" data-member="'+p.id+'">Cancel</button></div>').join('');
-   show('Manage group','<p>Invite one person per link. Each link works once within 24 hours. Once they join, connect in Friends to share stats.</p>'+
+   show('Manage group','<p>Invite one person per link. Each link works once within 24 hours. Joiners are automatically connected to the owner and existing group members. Sharing stays opt-in.</p>'+
     (data.invite?'<label>Send this link privately now. It only appears here once.</label><textarea class="group-code" aria-label="Invitation link" readonly rows="4"></textarea><button class="primary" data-group="copy">Copy invite link</button>':
     '<button class="primary" data-group="issue">Create invite link</button>')+
     (pending?'<h3>Pending invitations</h3>'+pending:'')+

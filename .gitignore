@@ -12,6 +12,7 @@ debug.log
 .wrangler/
 .tempo-owner.json
 .tempo.config.json
+.tempo-google.json
 .dev.vars*
 node_modules/
 cloud/bundle.mjs

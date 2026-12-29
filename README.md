@@ -12,6 +12,8 @@ Screenshots use only fictional sample data:
 - [Muscle overview](docs/screenshots/Muscles.png)
 - [Personal log](docs/screenshots/Personal.png)
 
+All figures and readings in these screenshots are synthetic. The `Personal` and `Matched` labels indicate test modes, not real users or health exports.
+
 ## What it provides
 
 - Daily sleep, heart-rate and recovery views
@@ -42,7 +44,7 @@ Requirements: Node.js 20 or newer, npm, and Python 3 for the capture tests.
 npm ci
 npm run setup
 npm test
-npm run deploy
+npm run deploy -- --confirm-new-deployment=your-worker-name
 ```
 
 Wrangler and Playwright are pinned in `package.json`. Setup and deploy do not require PowerShell or a Windows PC.

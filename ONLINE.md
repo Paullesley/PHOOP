@@ -37,14 +37,7 @@ Use `npm run setup`, `npm test` and `npm run deploy` from any supported terminal
 
 ## Typography
 
-[WHOOP's design guide, page 3](https://developer.whoop.com/assets/files/WHOOP%20-%20Brand%20%26%20Design%20Guidelines-bdea3554e94b4ea09e68695b1e8dc8e7.pdf#page=3) specifies Proxima Nova for words and DINPro for numbers. Tempo looks for those fonts locally and retains its system font where unavailable. The project includes no commercial font files.
-
-For consistent mobile rendering, if you have permission to self-host these webfonts on this domain, put the following licensed WOFF2 files outside the project. Set `$env:TEMPO_FONT_DIR` to that directory before the dry run and deployment. The build then embeds those files in the protected app. Check that the dry run lists all four fonts. The generated cloud/bundle.mjs contains any included font files and should remain private.
-
-- ProximaNova-Regular.woff2
-- ProximaNova-Semibold.woff2
-- ProximaNova-Bold.woff2
-- DINPro-Bold.woff2
+Tempo uses each device's system font stack. It does not bundle commercial fonts or require external font assets.
 
 ## Local checks
 

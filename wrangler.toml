@@ -1,4 +1,4 @@
-name = "tempo"
+name = "tempo-private-group"
 main = "cloud/worker.mjs"
 compatibility_date = "2026-06-01"
 # Reject redirects on Google requests without changing other runtime behavior.

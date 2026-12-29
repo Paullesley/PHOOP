@@ -113,7 +113,7 @@ function socialForm(action,inside){
  return `<form data-social="${action}">${inside}<p class="social-error" role="alert"></p></form>`;
 }
 function friendsPage(){
- if(!friendsPilot&&!data.sample)return section('Private sharing','<p>You opened the offline app. Run <b>Start Friends.cmd</b> on your PC and open the address it prints to connect separate browser profiles. Your existing log stays here.</p><p>Switch to Sample to explore Friends with fictional profiles.</p>'+socialButton('View sample friends','sample','','primary'));
+ if(!friendsPilot&&!data.sample)return section('Private sharing','<p>You opened the offline app. Run <b>npm run friends</b> on your PC and open the address it prints to connect separate browser profiles. Your existing log stays here.</p><p>Switch to Sample to explore Friends with fictional profiles.</p>'+socialButton('View sample friends','sample','','primary'));
  if(friendState===undefined){
    if(data.sample){
      sandboxFriends??=sampleFriends();
@@ -131,11 +131,12 @@ function friendsPage(){
  const state=friendState,f=otherFriend();
  const status=data.sample?`<div class="socialdemo">Sample · Fictional friends only${friendsPilot?socialButton(onlineFriends?'My friends':'Open pilot','personal','','') :''}</div>`:'';
  const heading=status+(friendError?socialAlert(friendError):'');
+ if(state.me.pending)return heading+socialForm('create','<h2>Choose your display name</h2><p>You joined through the group invite. Your profile is already connected to the owner and existing group members. Sharing stays off until you choose stats.</p><label>Display name<input name="name" maxlength="30" required autocomplete="off"></label><button class="primary">Save name</button>');
  if(f)return heading+friendDetail(f);
  const request=(p,incoming)=>`<div class="friendrequest">${avatar(p)}<b>${esc(p.name)}</b>
  ${incoming?socialButton('Accept','accept',p.id):''}${socialButton(incoming?'Decline':'Cancel','disconnect',p.id,'ftext')}</div>`;
  return heading+`<div class="flex friendtoolbar">${socialButton(avatar(state.me)+'<span>'+esc(state.me.name)+'</span>','account','','selfbutton')}
- ${socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
+ ${onlineFriends?'':socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
  (state.incoming.length?section('Requests',state.incoming.map(f=>request(f,true)).join('')):'')+
  (state.outgoing.length?section('Awaiting approval',state.outgoing.map(f=>request(f,false)).join('')):'')+
  `<div class="flex"><h3>Shared weeks · ${state.friends.length} friends</h3>${socialButton('Refresh','view','','ftext')}</div>`+
