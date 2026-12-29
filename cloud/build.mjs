@@ -1,9 +1,15 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-// The Windows-protected key stays local. Only its digest goes into the Worker.
-const ownerFile=join(process.env.LOCALAPPDATA,'TempoAir','circle-owner.json');
-const {digest}=JSON.parse(readFileSync(ownerFile,'utf8').replace(/^\uFEFF/,''));
+// Only the owner-key digest goes into the Worker. Never commit an owner key.
+let digest;
+if(process.env.TEMPO_OWNER_DIGEST){
+  digest=process.env.TEMPO_OWNER_DIGEST;
+}else{
+  const ownerFile=process.env.TEMPO_OWNER_FILE||join(process.cwd(),'.tempo-owner.json');
+  const {digest:stored}=JSON.parse(readFileSync(ownerFile,'utf8').replace(/^\uFEFF/,''));
+  digest=stored;
+}
 if(!/^[0-9a-f]{64}$/.test(digest)) throw Error('Missing Tempo owner key digest.');
 const files = {};
 for (const file of [

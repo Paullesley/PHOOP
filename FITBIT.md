@@ -1,6 +1,6 @@
 # Fitbit in Tempo
 
-Open [Tempo](https://YOUR_APP_URL/) in Safari and sign in with your own Tempo key. Each member needs their own Google Health account. Connecting a tracker is separate from sharing a week with friends and from encrypted log backups.
+Open your deployed Tempo URL in Safari and sign in with your own Tempo key. Each member needs their own Google Health account. Connecting a tracker is separate from sharing a week with friends and from encrypted log backups.
 
 ## One-time setup for the group owner
 
@@ -23,15 +23,15 @@ https://YOUR_APP_URL/fitbit/callback
 
 6. Download the client JSON into a private local folder outside OneDrive. Keep it out of chat and source control. With the original Windows profile and Wrangler signed in, run the following from the project folder in PowerShell, substituting the downloaded path.
 
-```powershell
-.\cloud\connect-google.ps1 -ClientFile "$env:USERPROFILE\Downloads\client_secret_example.json"
+```sh
+npm run setup -- --google-client-id=YOUR_CLIENT_ID --google-client-secret=YOUR_CLIENT_SECRET --app-url=https://YOUR_APP_URL
 ```
 
-The installer checks the redirect, generates a random encryption key protected by Windows in the local TempoAir folder and sends the settings through standard input to the Cloudflare Worker secret TEMPO_GOOGLE. Keep that key for future secret updates. The browser never receives the client secret. Adding another tester only requires adding their address and issuing a separate Tempo invite.
+Setup writes the credentials as a Cloudflare Worker secret. Keep the downloaded Google JSON outside the repository. The browser never receives the client secret.
 
 ## Each member
 
-1. Pair and sync your Fitbit in Google Health. In the same browser you used to sign in to Tempo, choose **More → Fitbit → Agree and connect with Google**. Choose the same personal Google account. Review the [privacy notice](https://YOUR_APP_URL/privacy.html) and permissions. Only approve the app set up by your group.
+1. Pair and sync your Fitbit in Google Health. In the same browser you used to sign in to Tempo, choose **More → Fitbit → Agree and connect with Google**. Choose the same personal Google account. Review the privacy notice and permissions. Only approve the app set up by your group.
 2. Tempo checks on open and every 15 minutes while active. **Refresh now** checks after a workout. There is no background archive. Daily summaries, exercise and sleep cover 29 days, HRV up to 30, minute activity and oxygen 7, and detailed heart rate 2. Availability depends on the tracker and granted permissions. Loading older history pauses automatic updates on that device. Tap **Resume automatic sync** to return to today.
 3. Compare the first synced day, sleep and workout with Google Health. Inspect missing fields in **More → Data lab**. A missing reading is unknown. Reconnect when prompted, typically every seven days during testing.
 4. **Disconnect Fitbit** stops future access for this Tempo account on all devices. Close other tabs to clear readings. If Google did not confirm revocation, remove Tempo in [Google connections](https://myaccount.google.com/connections). Manage previously saved files, logs and shared weeks separately.

@@ -3,7 +3,7 @@ const { chromium }=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+ const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  try{
   const errors=[];
   for(const width of [1300,390,320]){

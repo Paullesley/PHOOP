@@ -2,11 +2,11 @@
 
 For the hosted app, see [Connect your Fitbit](FITBIT.md). The group owner sets up Google Health once. Each member connects separately under **More → Fitbit**.
 
-Open [Tempo](https://YOUR_APP_URL/) in Safari or a desktop browser. This deployment uses [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) and [SQLite-based Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/). No Zero Trust subscription, billing information, separate domain or third-party login is required. The PC can be switched off. Free-tier limits can interrupt service, so keep the account on Free.
+Open the Tempo URL for your deployment in Safari or a desktop browser. The deployment uses [Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) and [SQLite-based Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/). Free-tier limits can interrupt service.
 
 ## Sign in and invite friends
 
-1. On the owner's Windows PC, open **My Tempo key.cmd** in the Fitbit folder. It reveals the private owner key. Use it only on your Tempo site and save it in a password manager. Anyone with the key can sign in as you. Never send it to friends or paste it in chat.
+1. Run `npm run setup` once. Save the owner key printed by setup in a password manager. Anyone with it can sign in as the owner. Never send it to friends or paste it in chat.
 2. Open Tempo and paste the key. Use **Friends** to choose your nickname. You can also use **More → Manage group** before creating your nickname.
 3. Create one invite link at a time under **More → Manage group**. Send it privately to one person. A link works once for 24 hours. Anyone with the link can use it first. Cancel unused links if needed.
 4. Each friend should open the link in their own browser, tap **Join Tempo**, then save the personal key shown once before continuing. On other devices, sign in with this personal key. Friends never need your owner key or a Cloudflare account.
@@ -25,7 +25,7 @@ Open [Tempo](https://YOUR_APP_URL/) in Safari or a desktop browser. This deploym
 
 ## Access and privacy
 
-- An account uses a random private key instead of an email address or password. The server stores key digests. The Windows owner key is encrypted for your Windows login under `%LOCALAPPDATA%\TempoAir\circle-owner.json`. Back it up in your password manager. Copying the encrypted file to a new PC does not guarantee recovery.
+- An account uses a random private key instead of an email address or password. The server stores key digests. The owner key is shown once during setup and must be backed up in a password manager. Replacing it revokes owner access.
 - An owner can cancel invitations and remove members. Removal deletes that member's access, profile, connections, shared weeks, synced log and files. Use it before issuing a replacement invitation if a member loses their key. There is no email reset. The group is limited to 20 people including the owner and outstanding invites.
 - Signing in issues a seven-day session. Use **More → Sign out** to revoke the current session. Use a personal device and browser profile. Signing out does not erase the local log. Five sessions can be active per account.
 - The site stores nickname, group membership, invitations, connections, explicitly shared summaries and, if you opt in per friend, automatic-sharing field choices plus up to 35 days of dated daily summaries for those selected fields only. The operator controls this storage. It is not end-to-end encrypted. Unsaved weekly shares expire after seven days. Copies and provider backups may persist.
@@ -33,15 +33,7 @@ Open [Tempo](https://YOUR_APP_URL/) in Safari or a desktop browser. This deploym
 
 ## Updating the existing deployment
 
-Use the original owner's Windows login and the pinned Wrangler version in this directory. The build reads only the digest into the Worker. Its frontend file list excludes private credentials, local storage and test files. Keep `cloud/bundle.mjs` out of source control.
-
-```powershell
-npx --yes wrangler@4.177.0 whoami
-npx --yes wrangler@4.177.0 deploy --dry-run
-npx --yes wrangler@4.177.0 deploy
-```
-
-Run `powershell.exe -NoProfile -File cloud/owner.ps1 -Verify` to verify the protected key without displaying it. The first-time setup flag `-Initialize` creates a key only when the file is missing. Never initialize on a new PC to update an existing deployment unless you intend to replace its owner key. Replacing the owner digest revokes existing owner sessions.
+Use `npm run setup`, `npm test` and `npm run deploy` from any supported terminal. The build reads only the digest into the Worker. Keep `cloud/bundle.mjs`, `.tempo-owner.json` and `.tempo.config.json` out of source control.
 
 ## Typography
 

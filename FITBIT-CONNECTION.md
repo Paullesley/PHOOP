@@ -4,7 +4,7 @@
 
 The uploaded Tempo Worker uses `redirect: 'error'` to prevent Google requests from being redirected. With its June 2026 compatibility date, Cloudflare rejects the option before sending the request unless [fetch_redirect_error](https://developers.cloudflare.com/workers/configuration/compatibility-flags/#reject-redirects-in-fetch) is enabled. In a local test of the original code, enabling this flag alone changed the callback from retry to linked with a simulated Google provider.
 
-1. In Cloudflare, open **Workers & Pages → tempo → Settings → Runtime**. Find **Compatibility flags** and choose **Edit**.
+1. In Cloudflare, open **Workers & Pages → your Worker → Settings → Runtime**. Find **Compatibility flags** and choose **Edit**.
 2. Add `fetch_redirect_error` as an individual flag. Preserve the existing flags and date. Save and deploy the settings change. If the site already has that flag or uses a date on or after December 22, 2026, check for a different cause before changing anything.
 3. Keep the flag in your Windows project's `wrangler.toml` so the next deployment retains it. If the file is unchanged from the original upload, use the copy included here. Otherwise merge the flag into the existing top-level `compatibility_flags` array.
 
@@ -24,22 +24,10 @@ The original app can show the same retry message for a rejected code, a missing 
 
 ## Optional update for the owner
 
-This archive contains the compatibility setting, improved diagnostics and tests. Deploy from the original Windows profile used to manage Tempo.
+This repository contains the compatibility setting, improved diagnostics and tests. Deploy from a terminal logged into the Cloudflare account that owns the Worker.
 
-1. Extract the update to a separate folder. Back up your original project. Compare any newer local changes before copying wrangler.toml and the five code files into the original Fitbit folder, preserving the cloud subfolder.
-2. From PowerShell in the original Fitbit folder, run the checks below one at a time. Stop if a command fails, the owner key is missing, or Wrangler shows a different account. Keep the current owner key and Google settings.
-
-```powershell
-powershell.exe -NoProfile -File .\cloud\owner.ps1 -Verify
-npx.cmd --yes wrangler@4.177.0 whoami
-npx.cmd --yes wrangler@4.177.0 deploy --dry-run
-```
-
-3. If the checks pass and you want to update the live tempo Worker for everyone, run the following command. The build regenerates the web bundle.
-
-```powershell
-npx.cmd --yes wrangler@4.177.0 deploy
-```
+1. Back up the project and review local changes.
+2. Run `npm ci`, `npm test` and `npm run deploy`.
 
 4. Reload Tempo and retry the connection. Share only the visible error text if you need help. Keep keys, codes, Google client files and callback addresses private.
 

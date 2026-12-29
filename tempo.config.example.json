@@ -1,0 +1,5 @@
+{
+  "workerName": "tempo",
+  "appUrl": "https://tempo.example.workers.dev",
+  "googleClientId": ""
+}

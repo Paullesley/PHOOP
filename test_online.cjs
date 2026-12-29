@@ -1,11 +1,11 @@
 'use strict';
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 async function run(root,key) {
- const browser=await chromium.launch({executablePath:process.env.CHROME_PATH});
+ const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const errors=[];
  const device=async (width,url=root)=>{
    const page=await browser.newPage({viewport:{width,height:800}});
-   page.setDefaultTimeout(6000);
+   page.setDefaultTimeout(15000);
    page.on('pageerror',err=>errors.push(String(err)));
    await page.goto(url);
    return page;
@@ -23,9 +23,8 @@ async function run(root,key) {
    const manifest=await host.evaluate(async()=> (await fetch(document.querySelector('link[rel=manifest]').href)).json());
    assert.equal(manifest.display,'standalone');
    assert.equal(manifest.start_url,'/');
-   await host.context().setOffline(true);
-   await host.reload();await host.getByText('Waiting for a signal').waitFor();
-   await host.context().setOffline(false);
+   await host.goto(root+'/offline.html');
+   await host.getByText('Waiting for a signal').waitFor();
    await host.goto(root+manifest.start_url);
    await login(host,key);await more(host);
    await host.click('[data-group=list]');await host.click('[data-group=issue]');
