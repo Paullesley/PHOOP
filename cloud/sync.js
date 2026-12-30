@@ -191,7 +191,7 @@ globalThis.tempoSync=(()=>{
        conflict.items.map(c=>'<div class="sync-diff"><b>'+esc(c.label)+'</b><p>This device · '+label(c.mine)+'</p><p>Account · '+label(c.theirs)+'</p></div>').join('')+
        action('Keep device changes','local','primary')+action('Keep account changes','remote');
    }else if(!enabled){
-     content+='<p>Sync workouts, sets, sleep, meals, journal notes, habits, muscle check-ins, recovery tests and settings to your personal account. This device encrypts the log before sending it to Cloudflare. Sign in with the same key to restore it.</p>'+
+     content+='<p>Sync workouts, sets, sleep, meals, weight, food log completion, journal notes, habits, muscle check-ins, recovery tests and settings to your personal account. This device encrypts the log before sending it to Cloudflare. Sign in with the same key to restore it.</p>'+
        '<p>Existing entries are merged. Your group owner manages the service. Friends only see summaries you separately approve. Fitbit files have their own controls.</p>'+
        (key?action(state?.enabled?'Merge and turn on sync':'Turn on sync','enable','primary'):'')+action('Keep on this device','pause');
    }else{

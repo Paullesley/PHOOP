@@ -13,7 +13,7 @@ const mergeLogs=(()=>{
        return Object.values(walk(index(old),index(mine),index(theirs),[...path,'items']));
      }
      // Keep an individual session, meal, test or sleep interval internally consistent.
-     const atom=path.at(-2)==='items'||['sleep','trial','check'].includes(path.at(-1))||path.at(-2)==='targets';
+     const atom=path.at(-2)==='items'||['sleep','trial','check','energyLog'].includes(path.at(-1))||path.at(-2)==='targets';
      if(!atom&&object(mine)&&object(theirs)&&(object(old)||old===undefined)){
        const pairs=[];
        for(const k of new Set([...Object.keys(theirs),...Object.keys(mine)])){

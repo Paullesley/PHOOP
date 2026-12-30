@@ -72,7 +72,7 @@ function activities(r){
  for(const [i,w] of r.exercise.entries()){
    if(!(w.end>w.t)||(current().workouts||[]).some(log=>matchesFitbit(r.d,w,log)))continue;
    const logo=detectedSport(w.label)==='Strength'?'Strength':'cardio';
-   workouts.push({time:clock(w.t),html:activity(logo,'#8be8d2',esc(w.label),clock(w.t)+' · Fitbit · Rate effort',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
+   workouts.push({time:clock(w.t),html:activity(logo,'#8be8d2',esc(w.label),clock(w.t)+' · Fitbit · Review',duration(Math.round((w.end-w.t)/minute)),`data-device="${i}"`)});
  }
  if(r.sleep)workouts.push({time:clock(r.sleep.t),html:activity('Sleep','#c5b4ff','Sleep',clock(r.sleep.start)+' – '+clock(r.sleep.t),duration(r.minutes),'data-tab="Sleep"')});
  return workouts.sort((a,b)=>b.time.localeCompare(a.time)).map(w=>w.html).join('')||
@@ -99,6 +99,7 @@ function home(r){
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
  return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
+ ${reviewQueue(r)}
  <button class="summary-link" data-tab="Recovery">${orbitArt}
  <span>${icon('Recovery',18)} Recovery ${arrow}</span><b>${rec??'—'}</b>
  <strong>${status}</strong><small>${data.sample?'Sample · ':''}Experimental score</small></button>
@@ -109,7 +110,7 @@ function home(r){
  ${button(`<span>Stress ${arrow}</span><div><strong>${stressText}</strong>${stress?gauge:icon('add')}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
  </div>
  <div class="subhead"><h2>Activity</h2>${button(icon('add',16)+' Log','data-work="new"','pill')}</div>
- <section class="card feed">${activities(r)}</section>
+ <section class="card feed">${activities(r)}${link('Energy & nutrition','fork','data-tab="Nutrition"',finite(r.activeKcal)?num(r.activeKcal)+' active kcal':'')}</section>
  <button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
  <div class="times"><div>${icon('Sleep',19)}<b>${plan()}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
 `;
@@ -264,7 +265,22 @@ function insights(r){
  }).join('');
 }
 function nutrition(){
- return section('Daily totals',item('Energy',num(mealTotal('kcal'))+' kcal')+item('Protein',num(mealTotal('protein'))+' g')+item('Water',num(mealTotal('water'))+' ml'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
+ const r=todayRow(),e=energyReport(book,r.d),log=current().energyLog||{};
+ const panel=section('Energy · '+shortDate(r.d),sampleNote()+
+   link('Log food or drink','fork','data-meal="new"',num(mealTotal('kcal'))+' kcal logged')+
+   item('Fitbit active energy',finite(r.activeKcal)?num(r.activeKcal)+' kcal':'—')+
+   item('Lifting estimate',e.lifting?e.lifting.join('–')+' kcal':'—')+
+   `<p>${r.energyConflict?'Overlapping or invalid Fitbit intervals. Reading withheld. ':''}Active energy covers received intervals only. Lifting may already be included. Never add these numbers together.</p>
+   <details><summary>How lifting is estimated</summary><p>${e.mins} minutes of logged lifting · ${e.kg?num(e.kg)+' kg on '+shortDate(e.mass):'Add your weight below'}. Two adult scenarios use 3.5 and 6 METs minus resting energy. Long breaks can inflate both. These are examples, not measured limits.</p></details>
+   <form id="energyForm">
+   ${field('kg','Weight for this day (kg)',log.kg??'','type="number" min="1" max="600" step="0.01" inputmode="decimal"')}
+   <label class="energy-check"><input name="complete" type="checkbox" ${log.complete?'checked':''}>All meals and drinks logged for this day</label>
+   ${submit('Save daily check-in')}</form>`)+
+   section('Personal baseline',item('Estimated daily burn',e.daily?num(e.daily)+' kcal':'Learning')+
+   item('Complete days',e.complete+' / 28')+
+   item('Weigh-ins · first / last week',e.first+' / '+e.last)+
+   '<p>Uses the previous 28 days of complete food logs, with at least three weigh-ins in each end week. When median weights are within 1%, average intake approximates daily expenditure. Logging errors and fluid changes affect this estimate.</p>');
+ return panel+section('Daily totals',item('Food energy',num(mealTotal('kcal'))+' kcal')+item('Protein',num(mealTotal('protein'))+' g')+item('Water',num(mealTotal('water'))+' ml'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
 }
 function more(){
  return section('My data',(tempoAccount?'<button class="listrow" data-fit="open"><span>Fitbit</span><small data-fit-status>Connect</small></button><button class="listrow" data-sync="open"><span>Account sync</span><small data-sync-state>Checking…</small></button>':'')+link('Journal','Journal','data-tab="Journal"')+link('Data source','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+link('Data lab','Health','data-tab="Data lab"')+link('Trends','chart','data-tab="Trends"'))+
@@ -335,36 +351,42 @@ function reviewFitbit(index){
  const type=detectedSport(ex.label);
  const mins=Math.max(1,Math.round((ex.end-ex.t)/minute));
  const strength=type==='Strength';
- const split=strength?learnSplit(strengthLog(book,ex.t-1).sessions,ex.t).next:null;
+ const plan=routineFor(book,todayRow().d,ex.t);
  const title=strength?'Strength training':type==='Other cardio'?ex.label:type;
  const options=sports.map(name=>`<option ${name===type?'selected':''}>${name}</option>`).join('');
  show(esc(title)+' detected',sampleNote()+`<form id="detected" data-device-index="${index}">
  <p class="fit-time">Fitbit · ${clock(ex.t)} – ${clock(ex.end)} · ${mins} min</p>
  <label>Activity<select name="type">${options}</select></label>
- ${split?`<p class="split-guess">Likely session · <b>${esc(split.to)}</b><br>Based on ${split.hits} of your last ${split.total} transitions after ${esc(split.from)}.</p>`:''}
+ ${pulsePanel(ex)}
  <fieldset><legend>How hard was your workout?</legend>
  <div class="effort-grid">${Array.from({length:10},(_,i)=>`<label><input type="radio" name="effort" value="${i+1}" required><span>${i+1}</span></label>`).join('')}</div>
  <div class="flex"><small>Easy</small><small>Maximal</small></div></fieldset>
- <p class="set-hint">Effort counts toward strain. Add sets to update muscle recovery.</p>
+ <div class="set-hint">${routinePanel(plan)}
+ ${plan?button('Review and edit prior sets','data-use-plan','pill'):''}
+ <p>Confirming without sets logs duration and effort only.</p></div>
  <button class="primary" type="submit">Confirm workout</button>
  <button type="button" class="listrow" data-edit-fit>Edit exercises</button></form>`);
  const form=el('detected');
+ form.reviewPlan=plan;
  const update=()=>{
    const lifting=form.elements.type.value==='Strength';
    form.querySelector('.set-hint').hidden=!lifting;
    form.querySelector('[data-edit-fit]').textContent=lifting?'Edit exercises':'Edit workout';
-   if(split)form.querySelector('.split-guess').hidden=!lifting;
+   if(!lifting&&form.elements.repeatExact)form.elements.repeatExact.checked=false;
  };
  form.elements.type.onchange=update;
  update();
 }
-function saveDetected(form,edit){
+function saveDetected(form,edit,usePlan=false){
  const ex=todayRow().exercise[+form.dataset.deviceIndex];
  if(!ex)return;
  const existing=(current().workouts||[]).findIndex(w=>matchesFitbit(todayRow().d,ex,w));
  if(existing>=0)return workout(existing);
  const w={type:form.elements.type.value,fitStart:ex.t,time:clock(ex.t),
    mins:Math.max(1,Math.round((ex.end-ex.t)/minute)),effort:Number(form.elements.effort.value)||'',sets:[],km:0};
+ if(w.type==='Strength'&&(usePlan||(!edit&&form.elements.repeatExact?.checked))){
+   w.sets=form.reviewPlan?.sets||[];
+ }
  if(edit)return workout('new',w);
  updateList('workouts','new',w);
  finishEdit();
@@ -373,13 +395,16 @@ function workout(id,imported){
  const w=current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
  const edit=id!=='new';
  const options=sports.map(n=>`<option ${n===w.type?'selected':''}>${n}</option>`).join('');
+ const fallback=!edit&&!imported?routineFor(book,todayRow().d,Date.parse(todayRow().d+'T00:00:00')):null;
  show((edit?'Edit':'Log')+' activity · '+shortDate(todayRow().d),sampleNote()+`<form id="workout" data-index="${id}">
  <div class="sport-head"><strong>Activity</strong>${button('Show all','data-expand-sports','ftext')}<select aria-label="Activity" name="type">${options}</select></div>${sportTiles()}
  <div class="two">${field('time','Start',w.time,'type="time" required') }${qty('mins','Minutes',w.mins,1440,1)}</div>
  <div class="effort-step">${button('−','data-effort-step="-1" aria-label="Decrease effort"')}${qty('effort','Effort · 1–10',w.effort,10,1)}${button('+','data-effort-step="1" aria-label="Increase effort"')}</div>
  <div id="weights">
+ ${fallback?button('Review '+esc(fallback.name)+' · '+shortDate(fallback.date),'data-restore-routine','pill'):''}
  <datalist id="exerciseNames">${[...new Set([...suggestions,...Object.keys(book.targets||{})])].map(name=>'<option value="'+esc(name)+'"></option>').join('')}</datalist>
  <div class="flex lift-head"><strong>Exercises</strong>${button(icon('clock',16)+' Rest 1:30','data-rest','pill')}</div>
+ <div id="coach" aria-live="polite"></div>
  <div id="sets">${(w.sets.length?w.sets:[{}]).map(s=>setLine(s)).join('')}</div>
  <div class="two set-tools">${button('Repeat set' ,'data-set','pill')}${button('+ Exercise','data-new-lift','pill')}</div><p id="previous"></p> <label class="habit">Performance comparison<select name="skipPerformance"><option value="no">Normal</option><option value="yes" ${w.skipPerformance?'selected':''}>Deload / skip</option></select></label>
  <details><summary>How to log working sets</summary><p>Skip planned light days or changes in equipment or technique. The working sets still count toward muscle load.</p>
@@ -387,6 +412,7 @@ function workout(id,imported){
 </div>
  <div id="distance">${field('km','Distance in km (optional)',w.km||'','type="number" min="0" max="3000" step="0.01" inputmode="decimal"')}</div>
  ${submit('Finish workout',edit)}</form>`);
+ el('workout').reviewPlan=fallback;
  if(finite(w.fitStart))el('workout').dataset.fitStart=w.fitStart;
  toggleSport();
 }
@@ -408,6 +434,14 @@ function updateVolume(){
    div.querySelector('.past-set').textContent=prior?'Last · '+prior.sets.map(s=>s.kg+' kg × '+s.reps).join(', '):'';
    div.querySelector('.targetline').textContent=div.querySelector('select').value==='warmup'?'Warm-up excluded':name?(target?muscleCaption(target):'Assign after saving in Muscles → Exercises'):'';
  }
+ const form=el('workout'),coach=el('coach');
+ const restore=form.querySelector('[data-restore-routine]');
+ if(restore)restore.hidden=[...el('sets').querySelectorAll('input,select')].some(n=>n.value);
+ const inputRows=[...el('sets').children];
+ const filled=sets.filter(s=>s.lift.trim());
+ const idea=predictLift(book,todayRow().d,sets.map((s,i)=>({...s,rir:inputRows[i].querySelector('select').value})));
+ coach.innerHTML=idea?button(`<small>${filled.length?'Up next':'Suggested opener'} · ${idea.count} prior session${idea.count===1?'':'s'}</small><strong>${esc(idea.lift)} ${icon('add',18)}</strong><span>${num(idea.kg)} kg × ${idea.reps} · Usually ${idea.sets} sets</span>`,'data-coach','coach-pick'):'<small>Log your usual exercises to teach Tempo your order.</small>';
+ coach.hidden=form.dataset.index!=='new'||form.elements.skipPerformance.value==='yes';
  el('previous').textContent='Total volume · '+num(volume({sets}))+' kg';
 }
 function meal(id){
@@ -462,6 +496,10 @@ document.addEventListener('submit',e=>{
  if(f.id==='detected')return saveDetected(f,false);
  if(['assign','mcheck'].includes(f.id))return saveMuscleForm(f,x);
  if(['morning','whoop','benchmark'].includes(f.id))return trialSubmit(f.id,x);
+ if(f.id==='energyForm'){
+   writeDay({energyLog:{kg:x.kg?Number(x.kg):null,complete:x.complete==='on'}});
+   render();return;
+ }
  if(f.id==='journal'){
    for(const k of Object.keys(fields))if(x[k])x[k]=+x[k];
    writeDay({check:x});go('Home');return;
@@ -489,7 +527,7 @@ document.addEventListener('submit',e=>{
 });
 sheet.addEventListener('input',e=>{
  if(e.target.name==='type'&&e.target.form?.id==='workout')toggleSport();
- else if(e.target.closest('#sets'))updateVolume();
+ else if(e.target.closest('#sets')||e.target.name==='skipPerformance')updateVolume();
 });
 document.addEventListener('click',e=>{
  const muscleButton=e.target.closest('[data-muscle],[data-muscle-tab],[data-assign],[data-auto-lift],[data-split],[data-repeat]');
@@ -517,6 +555,26 @@ document.addEventListener('click',e=>{
    field.value=clamp(Number(field.value)+Number(a.effortStep),1,10);
    return;
  }
+ if(a.restoreRoutine!==undefined){
+   const plan=el('workout').reviewPlan;
+   if(plan&&![...el('sets').querySelectorAll('input,select')].some(n=>n.value)){
+     el('sets').innerHTML=plan.sets.map(setLine).join('');
+     el('workout').elements.effort.value='';
+     updateVolume();
+     el('workout').elements.effort.focus();
+   }
+   return;
+ }
+ if(a.coach!==undefined){
+   const container=el('sets'),lines=[...container.children];
+   const existing=lines.map(div=>({lift:div.querySelector('input').value,rir:div.querySelector('select').value}));
+   const pick=predictLift(book,todayRow().d,existing);
+   if(!pick)return;
+   const empty=lines.find(div=>[...div.querySelectorAll('input,select')].every(n=>!n.value));
+   if(empty)empty.remove();
+   container.insertAdjacentHTML('beforeend',setLine(pick));
+   updateVolume();container.lastElementChild.querySelector('[name=kg]').focus();return;
+ }
  if(a.newLift!==undefined){
    el('sets').insertAdjacentHTML('beforeend',setLine());
    el('sets').lastElementChild.querySelector('input').focus();
@@ -525,6 +583,10 @@ document.addEventListener('click',e=>{
  if(a.skiptrial!==undefined&&needsRating(todayRow())){
    writeDay({trial:{skip:true,at:Date.now(),version:REC_VERSION}});render();return;
  }
+ if(a.pending!==undefined){
+   pos=+a.pending;render();reviewFitbit(+a.review);return;
+ }
+ if(a.usePlan!==undefined)return saveDetected(el('detected'),true,true);
  if(a.editFit!==undefined)return saveDetected(el('detected'),true);
  if(a.dismiss!==undefined){sheet.close();return;}
  if(a.set!==undefined){
@@ -640,3 +702,40 @@ sheet.addEventListener('touchend',e=>{
  if(start.x-t.clientX>65)start.row.classList.add('confirm-set');
  if(t.clientX-start.x>30)start.row.classList.remove('confirm-set');
 },{passive:true});
+
+function reviewQueue(r){
+ if(r.d!==day(Date.now()))return '';
+ const pending=[];
+ rows.forEach((row,i)=>{
+   if(row.d>r.d||Date.parse(r.d)-Date.parse(row.d)>7*86400000)return;
+   row.exercise.forEach((ex,j)=>{
+     if(ex.end<=Date.now()&&ex.end>ex.t&&!(entry(row.d).workouts||[]).some(w=>matchesFitbit(row.d,ex,w)))
+       pending.push({ex,i,j,date:row.d});
+   });
+ });
+ const latest=pending.sort((a,b)=>b.ex.t-a.ex.t)[0];
+ return latest?button(`<small>${pending.length} Fitbit workout${pending.length===1?'':'s'} to review</small><strong>${esc(latest.ex.label)} ${arrow}</strong><span>${shortDate(latest.date)} · ${clock(latest.ex.t)}</span>`,`data-pending="${latest.i}" data-review="${latest.j}"`,'coach-pick pending-review'):'';
+}
+function pulsePanel(ex){
+ const result=pulseReview(data.streams[HR]?.pts||[],ex.t,ex.end);
+ if(!result)return '<p>Not enough continuous heart-rate data to estimate effort peaks.</p>';
+ const {values,peaks,typical}=result;
+ const valid=values.filter(finite),min=Math.min(...valid),span=Math.max(1,Math.max(...valid)-min);
+ const path=values.map((v,i)=>finite(v)?(finite(values[i-1])?'L':'M')+(i*300/(values.length-1)).toFixed(1)+' '+(54-48*(v-min)/span).toFixed(1):'').join('');
+ return `<details class="pulse-review"><summary>${peaks.length} possible effort peaks · Experimental</summary>
+ <svg viewBox="0 0 300 60" aria-hidden="true"><path d="${path}" stroke="#bfaaff" stroke-width="1.6" fill="none"/>${peaks.map(t=>`<circle cx="${(t-ex.t)/10000*300/(values.length-1)}" cy="4" r="2.5" fill="#ffba9b"/>`).join('')}</svg>
+ <small>Median ${typical} bpm · ${peaks.map(clock).join(' · ')||'No clear peaks'}</small>
+ <p>Looks for a rise and fall of at least 10 bpm within 30 seconds on each side, one minute apart. Peaks can miss sets or reflect other movement. They never count toward your training log.</p></details>`;
+}
+function routinePanel(plan){
+ if(!plan)return '<p>No previous lifting routine yet. Add your exercises once to start learning.</p>';
+ const groups=new Map();
+ for(const s of plan.sets){
+   if(!groups.has(s.lift))groups.set(s.lift,[]);
+   groups.get(s.lift).push(num(s.kg)+' × '+s.reps+(s.rir==='warmup'?' (warm-up)':''));
+ }
+ return `<div class="routine-review"><small>${plan.predicted?'Likely routine':'Previous routine'} · ${shortDate(plan.date)}</small><h2>${esc(plan.name)}</h2>
+ ${[...groups].map(([lift,lines])=>`<div><strong>${esc(lift)}</strong><small>kg × reps · ${lines.join(' · ')}</small></div>`).join('')}
+ <p>From your log. Fitbit did not measure these lifts. RIR resets to Auto.</p>
+ <label class="energy-check"><input type="checkbox" name="repeatExact">I did these exact sets, weights and reps</label></div>`;
+}

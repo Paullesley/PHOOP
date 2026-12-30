@@ -128,7 +128,15 @@ async function run(root,key) {
    assert.equal(await b.locator('[data-group=list]').count(),0);
    await b.click('[data-group=logout]');await b.waitForSelector('#entry');
    await login(b,key);await friends(b);
-   assert.match(await b.locator('.selfbutton').textContent(),/Owner/);
+   await b.click('.selfbutton');
+   await b.fill('form[data-social=renameOwner] [name=name]','Taylor');
+   await b.click('form[data-social=renameOwner] .primary');
+   await b.waitForSelector('#sheet',{state:'hidden'});
+   await b.waitForSelector('.friendcard');
+   assert.match(await b.locator('.selfbutton').textContent(),/Taylor/);
+   assert.match(await b.locator('.friendcard').textContent(),/Morgan/);
+   assert.doesNotMatch(await b.locator('#importer').textContent(),/capture\.py|LOCALAPPDATA|Google Cloud/);
+   assert.equal(await b.locator('#importer [data-fit=open]').count(),1);
    await a.reload();await friends(a);await a.waitForSelector('.selfbutton');
    assert.ok(await a.evaluate(()=>Object.keys(personal.days).length>0));
    // End-to-end #6: automatic per-friend sharing opt-in, auto-update on new workout, pause & stop.

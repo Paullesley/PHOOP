@@ -143,7 +143,7 @@ function friendsPage(){
  const state=friendState,f=otherFriend();
  const status=data.sample?`<div class="socialdemo">Sample · Fictional friends only${friendsPilot?socialButton(onlineFriends?'My friends':'Open pilot','personal','','') :''}</div>`:'';
  const heading=status+(friendError?socialAlert(friendError):'');
- if(state.me.pending)return heading+socialForm('create','<h2>Choose your display name</h2><p>You joined through the group invite. Your profile is already connected to the owner and existing group members. Sharing stays off until you choose stats.</p><label>Display name<input name="name" maxlength="30" required autocomplete="off"></label><button class="primary">Save name</button>');
+ if(state.me.pending)return heading+socialForm('create','<h2>Choose your display name</h2><p>Choose a name your group will recognize. Sharing stays off until you choose stats.</p><label>Display name<input name="name" maxlength="30" required autocomplete="off"></label><button class="primary">Save name</button>');
  if(f)return heading+friendDetail(f);
  const request=(p,incoming)=>`<div class="friendrequest">${avatar(p)}<b>${esc(p.name)}</b>
  ${incoming?socialButton('Accept','accept',p.id):''}${socialButton(incoming?'Decline':'Cancel','disconnect',p.id,'ftext')}</div>`;
@@ -322,7 +322,7 @@ document.addEventListener('click',async e=>{
  }
  if(a==='clearPhoto'){await friendsRequest('photo',{photo:''});return;}
  if(a==='account'){
-   show('Friends profile',`<h2>${esc(friendState.me.name)}</h2><label>Profile photo<small> Choosing a photo immediately shares a cropped copy with your accepted friends.</small><input id="portraitFile" type="file" accept="image/jpeg,image/webp,image/png"></label>${friendState.me.photo?socialButton('Remove photo','clearPhoto'):''}<p>${data.sample?'This fictional profile resets on reload.':(onlineFriends?'Use your private sign-in key to return to this profile.':'This profile belongs to this browser.')+' The group server stores your nickname, connections, invites and explicitly shared summaries. Deleting this profile removes those records, including both directions of sharing. Your local log is separate.'}</p>${data.sample?'':socialButton('Delete Friends profile','deletePrompt','','danger')}`);
+   show('Friends profile',`<h2>${esc(friendState.me.name)}</h2>${friendState.me.id==='owner'&&friendState.me.name==='Owner'?socialForm('renameOwner','<label>Display name<input name="name" maxlength="30" required autocomplete="off"></label><button class="primary">Save name</button>'):''}<label>Profile photo<small> Choosing a photo immediately shares a cropped copy with your accepted friends.</small><input id="portraitFile" type="file" accept="image/jpeg,image/webp,image/png"></label>${friendState.me.photo?socialButton('Remove photo','clearPhoto'):''}<p>${data.sample?'This fictional profile resets on reload.':(onlineFriends?'Use your private sign-in key to return to this profile.':'This profile belongs to this browser.')+' The group server stores your nickname, connections, invites and explicitly shared summaries. Deleting this profile removes those records, including both directions of sharing. Your local log is separate.'}</p>${data.sample?'':socialButton('Delete Friends profile','deletePrompt','','danger')}`);
    return;
  }
  if(a==='deletePrompt'){

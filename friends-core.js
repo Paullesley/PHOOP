@@ -129,10 +129,11 @@ const circles=(()=>{
  function change(s,id,req,now,newCode){
    prune(s,now);
    const me=peer(s,id),target=req.target;
-   if(req.action==='create'){
+   const renameOwner=req.action==='renameOwner'&&id==='owner'&&me?.name==='Owner'&&!me.pending;
+   if(req.action==='create'||renameOwner){
      const name=typeof req.name==='string'?req.name.trim():'';
      if(!name||name.length>30||/[<>\x00-\x1f]/.test(name))fail('Use a display name of 1–30 characters.');
-     if(me&&!me.pending)fail('This account already has a Friends profile.');
+     if(me&&!me.pending&&!renameOwner)fail('This account already has a Friends profile.');
      if(s.people.some(p=>p.id!==id&&!p.pending&&p.name.normalize('NFKC').toLowerCase()===name.normalize('NFKC').toLowerCase()))fail('Choose a different name for this group.');
      if(me){
        me.name=name;

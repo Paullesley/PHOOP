@@ -96,3 +96,79 @@ function habitGroups(key,date){
  }
  return groups;
 }
+
+// All inputs belong to the active account. No cross-account or global model cache.
+function energyReport(log,date){
+ const dates=Object.keys(log.days).filter(d=>d<=date).sort().reverse();
+ const mass=dates.find(d=>finite(log.days[d].energyLog?.kg));
+ const kg=mass?log.days[mass].energyLog.kg:null;
+ const start=Date.parse(date);
+ const days=Array.from({length:28},(_,i)=>log.days[new Date(start-(28-i)*86400000).toISOString().slice(0,10)]||{});
+ const complete=days.filter(d=>d.energyLog?.complete&&d.meals?.some(m=>m.kcal>0));
+ const weights=week=>week.map(d=>d.energyLog?.kg).filter(finite);
+ const first=weights(days.slice(0,7)),last=weights(days.slice(-7));
+ const stable=first.length>=3&&last.length>=3&&Math.abs(median(first)-median(last))<=median(first)*.01;
+ const daily=stable&&complete.length===28?Math.round(complete.reduce((a,d)=>a+d.meals.reduce((v,m)=>v+(m.kcal||0),0),0)/28):null;
+ const mins=(log.days[date]?.workouts||[]).filter(w=>w.type==='Strength').reduce((n,w)=>n+w.mins,0);
+ // Adult Compendium 02054 and 02050. Subtract one resting MET for net energy.
+ const lifting=kg&&mins?[3.5,6].map(m=>Math.round((m-1)*kg*mins/60)):null;
+ return {mass,kg,mins,lifting,daily,complete:complete.length,first:first.length,last:last.length};
+}
+function predictLift(log,date,sets){
+ const key=s=>s.trim().toLowerCase().replace(/\s+/g,' ');
+ const order=list=>[...new Set(list.filter(s=>s.rir!=='warmup'&&s.lift?.trim()).map(s=>key(s.lift)))];
+ const used=order(sets),last=used.at(-1);
+ const history=Object.keys(log.days).filter(d=>d<date).sort().reverse()
+  .flatMap(d=>(log.days[d].workouts||[]).filter(w=>w.type==='Strength'&&!w.skipPerformance&&order(w.sets).length)
+   .map(w=>({d,sets:w.sets.filter(s=>s.rir!=='warmup'),seq:order(w.sets)}))).slice(0,40);
+ const votes=new Map();
+ history.forEach(({d,seq},i)=>{
+   const pos=last?seq.indexOf(last):-1;
+   if(last&&pos<0)return;
+   const next=seq[pos+1];
+   if(!next||used.includes(next))return;
+   const vote=votes.get(next)||{score:0,count:0};
+   const weekday=new Date(date).getUTCDay()===new Date(d).getUTCDay();
+   vote.score+=(weekday?2:1)*Math.pow(.95,i);vote.count++;
+   votes.set(next,vote);
+ });
+ const win=[...votes].sort((a,b)=>b[1].score-a[1].score)[0];
+ if(!win)return null;
+ const matches=history.map(h=>h.sets.filter(s=>key(s.lift)===win[0])).filter(a=>a.length).slice(0,5);
+ const first=matches.map(a=>a[0]);
+ const typical=median(first.map(s=>s.kg));
+ const example=first.slice().sort((a,b)=>Math.abs(a.kg-typical)-Math.abs(b.kg-typical))[0];
+ return {lift:example.lift,kg:example.kg,reps:example.reps,sets:Math.round(median(matches.map(a=>a.length))),count:win[1].count};
+}
+
+// A review uses only earlier personal workouts. Never convert pulse peaks to sets.
+function routineFor(log,date,start){
+ const split=learnSplit(strengthLog(log,start-1).sessions,start);
+ const cluster=split.learned.find(c=>c.label===split.next?.to);
+ const history=Object.keys(log.days).filter(d=>d<date&&Date.parse(date)-Date.parse(d)<=56*86400000).sort().reverse()
+   .flatMap(d=>(log.days[d].workouts||[]).filter(w=>w.type==='Strength'&&!w.skipPerformance&&w.sets?.some(s=>s.rir!=='warmup')).map(w=>({d,w})));
+ const matched=cluster?history.filter(h=>cluster.days.includes(h.d)):[];
+ const choice=matched[0]||history[0];
+ if(!choice)return null;
+ const sets=choice.w.sets.map(({lift,kg,reps,rir})=>({lift,kg,reps,rir:rir==='warmup'?'warmup':''}));
+ return {date:choice.d,sets,name:matched.length?cluster.label:'Last lifting session',predicted:!!matched.length};
+}
+function pulseReview(points,start,end){
+ const width=10000,n=Math.floor((end-start)/width);
+ if(n<12||n>8640)return null;
+ const bins=Array.from({length:n},()=>[]);
+ for(const p of points){
+   const i=Math.floor((p.t-start)/width);
+   if(i>=0&&i<n&&finite(p.v)&&p.v>0)bins[i].push(p.v);
+ }
+ const values=bins.map(median),seen=values.filter(finite);
+ if(seen.length<n*.8)return null;
+ const peaks=[];
+ for(let i=3;i<n-3;i++){
+   const local=values.slice(i-3,i+4);
+   if(!local.every(finite)||values[i]!==Math.max(...local))continue;
+   if(values[i]-Math.max(Math.min(...local.slice(0,3)),Math.min(...local.slice(4)))<10)continue;
+   if(!peaks.length||i-peaks.at(-1)>=6)peaks.push(i);
+ }
+ return {peaks:peaks.map(i=>start+i*width),values,typical:Math.round(median(seen))};
+}

@@ -45,7 +45,7 @@ export class TempoCircle extends DurableObject {
         const stored=sql.exec('SELECT value FROM circle WHERE id=1').toArray()[0];
         const state=stored?JSON.parse(stored.value):circles.fresh();
         // An existing member may have deleted their Friends profile.
-        if(!stored)state.people.push({id:'owner',name:'Owner'});
+        if(!stored)state.people.push({id:'owner',name:'Owner',pending:true});
         for(const person of state.people){
           state.edges.push({from:person.id,to:id,accepted:true});
         }

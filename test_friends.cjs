@@ -4,6 +4,14 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const {makeServer,diskStore}=require('./friends-server.cjs');
 const rules=require('./friends-core.js');
 function coreTest(){
+ { const legacy=rules.fresh();
+ legacy.people.push({id:'owner',name:'Owner'},{id:'friend',name:'Morgan'});
+ legacy.edges.push({from:'owner',to:'friend',accepted:true});
+ const rename=(id,name)=>rules.change(legacy,id,{action:'renameOwner',name},Date.now());
+ assert.throws(()=>rename('friend','Alex'));
+ assert.throws(()=>rename('owner','Morgan'));
+ rename('owner','Taylor');
+ assert.equal(rules.view(legacy,'friend',Date.now()).friends[0].name,'Taylor'); }
  const d=rules.fresh(),now=Date.now();
  const apply=(id,action,params={},at=now)=>rules.change(d,id,{action,...params},at,()=>'ONEUSE');
  const people=['ann','bob','cat'];

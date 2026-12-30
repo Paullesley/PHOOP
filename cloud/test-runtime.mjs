@@ -69,11 +69,12 @@ await withServer(async (act,url)=>{
   await act('session','login',{key:'tempo_'+'0'.repeat(48)},'','',401);
   await act('session','login',{key},'','',403,{Origin:'https://example.com'});
   owner=(await act('session','login',{key})).session;
-  await act('friends','create',{name:'Owner'},owner,'owner');
   const issue=async ()=>(await act('group','issue',{},owner,'owner')).invite;
   const invite=await issue();
   const joined=await act('session','join',{key:invite});
   member=joined.session;
+  assert.equal((await act('friends','view',{},owner,'owner')).snapshot.me.pending,true);
+  await act('friends','create',{name:'Owner'},owner,'owner');
   await act('session','join',{key:invite},'','',401);
   await act('group','issue',{},member,'owner',403);
   await act('friends','view',{},member,'owner',401);

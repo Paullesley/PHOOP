@@ -23,11 +23,12 @@ for(const name of ['login.html','account.css','account.js','vault.js','merge.js'
 files['/index.html'] = files['/index.html']
   .replace('</head>','<link rel="stylesheet" href="/account.css"><script defer src="/vault.js"></script><script defer src="/merge.js"></script><script defer src="/sync.js"></script><script defer src="/account.js"></script><script defer src="/fitbit.js"></script></head>')
   .replace("default-src 'none';","default-src 'none'; connect-src 'self';")
-  .replace('<button class="primary" id="personal">Start personal log</button>','<button class="primary" data-fit="open">Connect or refresh Fitbit</button><button id="personal">Use personal log only</button>')
-  .replace('For recovery, rate your morning before looking at any scores. Sync the Air in Google Health and run','For recovery, check in before viewing scores. For optional manual imports, run')
-  .replace('It stays in this browser, separate from the sample.','Manage private sync under More → Account sync. Samples never sync.')
-  .replace('The dashboard reads it in memory. Reload to clear the snapshot. Personal logs remain.','Imports open in memory. Save a copy to your account from More → Account sync.')
-  .replace(/<a href="README.md".*?<\/a>/,'the setup guide on your PC');
+  .replace(/<!--source-options-->[\s\S]*?<!--end-source-options-->/,`
+<p>Sync your Fitbit in Google Health, then connect it here to see your activity and sleep.</p>
+<button class="primary" data-fit="open">Connect or refresh Fitbit</button>
+<p>You can also log workouts, meals and check-ins without a tracker.</p>
+<button id="personal">Use personal log only</button>
+<p>Already have a Tempo snapshot? Import it here. To keep a copy across devices, go to More → Account sync.</p>`);
 for(const file of ['tempo.webmanifest','offline.html','sw.js'])
   files['/'+file]=readFileSync(new URL(file,import.meta.url),'utf8');
 for(const size of [180,192,512]){

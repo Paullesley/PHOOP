@@ -393,3 +393,20 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 #main .ratings span{min-height:44px;min-width:40px}
 #main .weekly .bars button{position:relative}
 #main .weekly .bars button:before{content:"";position:absolute;top:10px;bottom:27px;width:1px;background:#ffffff16;z-index:-1}
+
+#coach{margin:10px 0}
+.coach-pick{display:grid;width:100%;gap:4px;padding:14px 16px;text-align:left;background:linear-gradient(120deg,#31316b,#50284b);border-radius:18px}
+.coach-pick strong{display:flex;justify-content:space-between;overflow-wrap:anywhere}
+.coach-pick span{font-size:14px;color:#f5daed}
+#energyForm{margin-top:16px}
+.energy-check{display:flex;align-items:center;gap:12px;min-height:48px}
+.energy-check input{appearance:auto;min-height:22px;height:22px;padding:0;width:22px;height:22px;flex:none;margin:0;accent-color:var(--accent)}
+
+.pending-review{margin:12px 0}
+#detected .routine-review{padding:16px;background:linear-gradient(135deg,#332953,#271e33);border-radius:22px;margin:16px 0 8px}
+.routine-review>div{padding:9px 0;border-bottom:1px solid #ffffff15;overflow-wrap:anywhere}
+.routine-review small{display:block}
+#detected .routine-review .energy-check input{appearance:auto;min-height:22px;width:22px;margin:0;padding:0}
+#detected .pulse-review{margin:10px 0}
+.pulse-review svg{width:100%;margin:10px 0}
+#detected .pill{width:100%}

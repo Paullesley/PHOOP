@@ -34,11 +34,11 @@
 <dialog id="importer">
 <button class="close" aria-label="Close dialog">×</button>
 <div class="eyebrow">GOOGLE HEALTH</div><h2>Choose data source</h2>
-<p>Start a personal log for workouts, meals and journal entries. It stays in this browser, separate from the sample.</p>
+<!--source-options-->
+<p>Log workouts, meals and check-ins on this device. Your personal log stays separate from sample data.</p>
 <button class="primary" id="personal">Start personal log</button>
-<p>For recovery, rate your morning before looking at any scores. Sync the Air in Google Health and run <code>python capture.py --recovery</code> on your PC.</p>
-<p>The capture tool needs a personal Google Cloud setup first. Follow <a href="README.md" target="_blank" rel="noopener">the setup guide</a> for the three read-only permissions.</p>
-<p>Choose the resulting <code>air-….json</code> file from <code>%LOCALAPPDATA%\TempoAir</code>. The dashboard reads it in memory. Reload to clear the snapshot. Personal logs remain.</p>
+<p>Already have a Tempo snapshot? Open it to view your tracker data. Reloading clears the snapshot and keeps your personal log.</p>
+<!--end-source-options-->
 <input type="file" accept=".json,application/json" id="file" hidden>
 <button class="primary" id="choose">Import snapshot</button> <button id="demo">Use sample data</button>
 <div role="alert" id="error"></div>

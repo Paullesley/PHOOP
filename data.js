@@ -14,7 +14,7 @@ const types = {
   'daily-heart-rate-zones':['Heart rate zones','Daily'],
   'active-zone-minutes':['Active Zone Minutes','1 min'],
   'distance':['Distance','1 min'],
-  'active-energy-burned':['Active energy','1 min'],
+  'active-energy-burned':['Active energy','Interval','kcal'],
   'exercise':['Workouts','Session'],
   'daily-vo2-max':['VO₂ max estimate','Daily when available']
 };
@@ -55,16 +55,17 @@ function parseSnapshot(file){
     }
     const sources=new Set(), pts=[];
     for(const row of raw){
-      const x=row[key]??row[Object.keys(row).find(k=>k.toLowerCase()===key.toLowerCase())];
+      const x=(id==='active-energy-burned'&&row.kcal!=null?row:undefined)??row[key]??row[Object.keys(row).find(k=>k.toLowerCase()===key.toLowerCase())];
       if(!x)continue;
       const src=row.dataSource;
       sources.add(src?.device?.displayName||src?.platform||src?.device?.formFactor||'Unspecified');
       const t=x.date?Date.parse(dateText(x.date)+'T12:00:00'):
-        Date.parse(x.sampleTime?.physicalTime??(id==='sleep'?x.interval?.endTime:x.interval?.startTime));
+        Date.parse(x.sampleTime?.physicalTime??(id==='sleep'?x.interval?.endTime:x.interval?.startTime??x.startTime));
       if(!Number.isFinite(t)) continue;
       const d=day(t);
       dates.add(d);
       const p={t,d,v:def[2]&&x[def[2]]!=null?Number(x[def[2]]):NaN};
+      if(id==='active-energy-burned')p.end=Date.parse(x.interval?.endTime??x.endTime);
       if(id==='exercise'){
         p.end=Date.parse(x.interval?.endTime);
         p.label=String(x.displayName||x.exerciseType?.displayName||x.exerciseType?.name||(typeof x.exerciseType==='string'&&x.exerciseType)||'Workout').split('/').pop();
@@ -99,6 +100,13 @@ function summary(data,d){
     if(new Set(times.map(p=>p.t)).size!==times.length)row.conflict=true;
   }
   for(const id of [RHR,NIGHT,BREATH,TEMP])row[id]=get(id)[0]?.v;
+  const energy=get('active-energy-burned').filter(p=>Number.isFinite(p.v)&&p.v>=0);
+  if(energy.length){
+    const boundary=new Date(d+'T00:00:00');boundary.setDate(boundary.getDate()+1);
+    const conflict=energy.some((p,i)=>!Number.isFinite(p.end)||p.end<=p.t||p.end>boundary.getTime()||(i>0&&energy[i-1].end>p.t));
+    if(!conflict)row.activeKcal=Math.round(energy.reduce((sum,p)=>sum+p.v,0));
+    else row.energyConflict=true;
+  }
   const steps=get('steps').filter(p=>Number.isFinite(p.v));
   if(steps.length)row.steps=steps.reduce((sum,p)=>sum+p.v,0);
   return row;

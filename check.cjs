@@ -15,6 +15,7 @@ const path=require('node:path'),assert=require('node:assert/strict');
    page.setDefaultTimeout(2500);
    const fits=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width);
    await fits();
+   assert.doesNotMatch(await page.locator('#importer').textContent(),/capture\.py|LOCALAPPDATA|Google Cloud/);
    if(process.env.PREVIEW_DIR&&width>320)await page.screenshot({path:path.join(process.env.PREVIEW_DIR,'tempo'+width+'.png'),fullPage:false});
    await page.click('nav [data-tab="Friends"]');await fits();
    assert.equal(await page.locator('.friendcard').count(),2);
