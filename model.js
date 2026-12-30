@@ -68,8 +68,8 @@ function loadScore(date){
  const load=sessions.reduce((sum,w)=>sum+w.mins*w.effort,0);
  return {load,score:sessions.length?Math.round(210*(1-Math.exp(-load/420)))/10:null};
 }
-function plan(){
- const [hour,min]=book.wake.split(':').map(Number),t=(hour*60+min-book.goal+1440)%1440;
+function plan(target=book.goal){
+ const [hour,min]=book.wake.split(':').map(Number),t=(hour*60+min-target+1440)%1440;
  return pad(Math.floor(t/60))+':'+pad(t%60);
 }
 function mealTotal(key){return (current().meals||[]).reduce((sum,m)=>sum+(m[key]||0),0);}

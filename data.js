@@ -73,7 +73,9 @@ function parseSnapshot(file){
       if(id==='sleep'){
         p.start=Date.parse(x.interval?.startTime);
         p.main=x.metadata?.mainSleep;
-        p.v=Number(x.summary?.minutesAsleep);
+        p.v=x.summary?.minutesAsleep==null?NaN:Number(x.summary.minutesAsleep);
+        p.latency=x.summary?.minutesToFallAsleep==null?null:Number(x.summary.minutesToFallAsleep);
+        p.brief=(x.shortAwakenings||[]).map(s=>['BRIEF',Date.parse(s.startTime),Date.parse(s.endTime)]);
         p.stages=(x.stages||[]).map(s=>[s.type,Date.parse(s.startTime),Date.parse(s.endTime)]);
       }
       pts.push(p);

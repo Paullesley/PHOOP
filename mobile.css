@@ -410,3 +410,26 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 #detected .pulse-review{margin:10px 0}
 .pulse-review svg{width:100%;margin:10px 0}
 #detected .pill{width:100%}
+
+/* Aurora sleep timeline */
+.card.nightSummary{display:grid;grid-template-columns:1fr 1fr;background:radial-gradient(ellipse at 100% 110%,#74456b88,transparent 70%),linear-gradient(125deg,#343f81,#201f3c);font-size:14px}
+.nightSummary div+div{padding-left:16px;border-left:1px solid #ffffff25}
+.nightSummary strong{display:block;font-size:clamp(24px,7.6vw,34px);letter-spacing:-.04em;margin:5px 0}
+.nightSummary small{font-size:13px;color:#e3dcff}
+.nightChart h2{margin:0 0 16px;font-size:18px}
+.nightRow{height:54px;font-size:13px;font-variant-numeric:tabular-nums}
+.nightRow span,.nightRow strong{position:relative;z-index:1;text-shadow:0 1px 4px #11121e}
+.nightPlan h2{font-size:17px;margin:0}
+.nightPlan .flex strong{font-size:23px;color:#d6c6ff}
+.nightPlan summary{cursor:pointer;color:#d6c6ff;min-height:44px}
+.nightPlan + .weekly{margin-top:14px}
+.sleepIndex summary{cursor:pointer;font-weight:600;line-height:1.6}
+.sleepIndex summary strong{float:right;color:#d6c6ff;font-variant-numeric:tabular-nums}
+.sleepIndex[open] summary{margin-bottom:12px}
+.nightRow small{float:right;font-size:12px;color:#ccc9dd}
+.nightRow strong{color:var(--stage);margin-left:8px}
+.nightRow>div{position:relative;background:#ffffff0c;border-radius:6px;height:16px;margin-top:6px}
+.nightRow b{position:absolute;height:100%;background:var(--stage);border-radius:4px;min-width:1px}
+.nightRow i{position:absolute;right:0;width:1px;background:linear-gradient(#baaaff70,#9acaff60)}
+.nightChart .axis{margin:0 0 14px;display:flex;justify-content:space-between;color:#ccc9dd;font-size:12px}
+.nightChart + .weekly{margin-top:16px}

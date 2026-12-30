@@ -15,29 +15,59 @@ const metrics={
  minutes:['Time asleep','min','#b6a3ff','M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z'],
  steps:['Steps','','#94dbfc','M8 4v8H4V4a2 2 0 0 1 4 0m0 11H4v2h4zm8-5v8h4v-8a2 2 0 0 0-4 0zm0 11h4v1h-4z']
 };
-const stages={DEEP:['Deep','#9679ff'],LIGHT:['Light','#7eb5ff'],REM:['REM','#66e2c0'],AWAKE:['Awake','#ffaf7d']};
+const stages={DEEP:['Deep','#9679ff'],LIGHT:['Light','#7eb5ff'],REM:['REM','#66e2c0'],AWAKE:['Awake','#ffaf7d'],ASLEEP:['Asleep','#a5bfff'],RESTLESS:['Restless','#85ecd0'],BRIEF:['Brief awakenings','#82dfd2']};
 const signals={[HR]:['Heart rate','bpm','#ff939d'],[HRV]:['HRV','ms','#80efd0'],[OX]:['SpO₂','%','#8abffa']};
 let data,rows,pos,tab='Home',signal=HR,fullDay=false;
 function heading(id){
  const [name,,,path]=metrics[id];
  return '<div class="metric-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'+name+'</div>';
 }
-function sleepCard(s){
- let markup='<section class="card"><div class="flex"><h2>Sleep stages</h2><span class="muted">'+(s?clock(s.start)+' – '+clock(s.t):'')+'</span></div>';
- if(!s)return markup+'<div class="empty">No sleep session for this date</div></section>';
- const mins={},span=(s.t-s.start)/minute;
- for(const [key,start,end] of s.stages)if(Object.hasOwn(stages,key))mins[key]=(mins[key]||0)+(end-start)/minute;
- let offset=0, arcs='',legend='';
- for(const [key,[name,color]] of Object.entries(stages)){
-   const n=mins[key],pct=n/span*100;
-   if(n>0&&span>0){
-    arcs+='<circle cx="100" cy="100" r="87" stroke="'+color+'" pathLength="100" stroke-dasharray="'+Math.max(0,pct-.65)+' 100" stroke-dashoffset="'+(-offset)+'"/>';
-    offset+=pct;
-   }
-   legend+='<div class="legend"><span class="dot" style="color:'+color+'"></span><span class="name">'+name+'</span><span>'+duration(Math.round(n))+'</span><span class="muted">'+(n?Math.round(pct)+'%':'—')+'</span></div>';
+// Keep brief awakenings independent: Google can report them inside another stage.
+function nightSegments(s,segments){
+ const result=[];
+ for(const [key,a,b] of [...segments].sort((x,y)=>x[1]-y[1])){
+  if(!Object.hasOwn(stages,key)||!Number.isFinite(a)||!Number.isFinite(b))continue;
+  const last=result.at(-1),start=Math.max(s.start,a,last?.[2]??s.start),end=Math.min(s.t,b);
+  if(!(start<end))continue;
+  if(last?.[0]===key&&last[2]===start)last[2]=end;
+  else result.push([key,start,end]);
  }
- return markup+'<div class="ring"><svg viewBox="0 0 200 200" fill="none" stroke-width="14" transform="rotate(-90)"><circle cx="100" cy="100" r="87" stroke="#29313a"/>'+arcs+'</svg><div><div class="big">'+duration(s.v)+'</div><div class="muted">Time asleep</div></div></div>'+
- (offset?legend:'<p>Stage breakdown unavailable.</p>')+'</section>';
+ return result;
+}
+function sleepCard(s){
+ const span=s.t-s.start;
+ if(!(span>0))return '<section class="card">Sleep timing unavailable</section>';
+ const parts=nightSegments(s,s.stages),brief=nightSegments(s,s.brief||[]);
+ const keys=['AWAKE'];
+ if(parts.some(([k])=>['REM','LIGHT','DEEP'].includes(k)))keys.push('REM','LIGHT','DEEP');
+ if(parts.some(([k])=>k==='ASLEEP'))keys.push('ASLEEP');
+ if(parts.some(([k])=>k==='RESTLESS'))keys.push('RESTLESS');
+ if(brief.length)keys.push('BRIEF');
+ const pct=t=>100*(t-s.start)/span;
+ const tracks=keys.map((key,i)=>{
+  const [label,color]=stages[key],list=key==='BRIEF'?brief:parts;
+  const blocks=list.filter(([k])=>k===key);
+  const mins=blocks.reduce((sum,[,a,b])=>sum+(b-a)/minute,0);
+  const bars=list.map(([type,a,b],index)=>{
+   if(type!==key)return '';
+   const next=list[index+1];
+   const step=next?.[1]===b?keys.indexOf(next[0])-i:0;
+   const bridge=step?'<i style="top:'+Math.min(0,step*54)+'px;height:'+Math.abs(step*54)+'px"></i>':'';
+   return '<b style="left:'+pct(a)+'%;width:'+(pct(b)-pct(a))+'%">'+bridge+'</b>';
+  }).join('');
+  return '<div class="nightRow" style="--stage:'+color+'"><span>'+label+'</span><strong>'+
+   (mins>0&&mins<0.5?'&lt;1m':duration(mins?Math.round(mins):null))+'</strong>'+
+   (mins&&key!=='BRIEF'?'<small>'+num(100*mins*minute/span)+'%</small>':'')+
+   '<div aria-hidden="true">'+bars+'</div></div>';
+ }).join('');
+ const axis=[s.start,s.start+span/2,s.t].map(t=>'<span>'+clock(t)+'</span>').join('');
+ const efficiency=Number.isFinite(s.v)&&s.v>=0&&s.v*minute<=span?Math.round(100*s.v*minute/span)+'%':'—';
+ return '<section class="card nightChart"><h2>Sleep stages</h2>'+
+ (parts.length||brief.length?tracks+'<div class="axis">'+axis+'</div>':'<p>Stage breakdown unavailable.</p>')+
+ (brief.length?'<p>Brief awakenings can overlap other stages. They’re shown separately.</p>':'')+
+ '<div class="pair"><span>Sleep period</span><strong>'+duration(Math.round(span/minute))+'</strong></div>'+
+ '<div class="pair"><span>Time asleep as % of period</span><strong>'+efficiency+'</strong></div>'+
+ (Number.isFinite(s.latency)&&s.latency>=0?'<div class="pair"><span>Time to fall asleep</span><strong>'+duration(s.latency)+'</strong></div>':'')+'</section>';
 }
 function plotCard(row){
  const s=fullDay?null:row.sleep, [name,unit,color]=signals[signal];

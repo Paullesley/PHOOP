@@ -24,6 +24,23 @@ const path=require('node:path'),assert=require('node:assert/strict');
    await page.click('nav [data-tab="Home"]');
    await page.click('[data-move="-1"]');
    await page.click('[data-tab="Sleep"]');
+   await fits();
+   assert.equal(await page.locator('.nightRow').count(),4);
+   await page.click('.nightPlan summary');
+   assert.match(await page.locator('.nightPlan').innerText(),/Fragmentation/);
+   await fits();
+   await page.click('.nightPlan summary');
+   const night=await page.evaluate(()=>{
+    const startTime='2026-12-27T22:00:00Z',endTime='2026-12-28T06:00:00Z';
+    const sleep={interval:{startTime,endTime},summary:{minutesAsleep:'470',minutesToFallAsleep:'0'},
+     stages:[{type:'RESTLESS',startTime,endTime:'2026-12-27T22:10:00Z'},
+      {type:'ASLEEP',startTime:'2026-12-27T22:10:00Z',endTime}],
+     shortAwakenings:[{startTime:'2026-12-28T05:59:00Z',endTime}]};
+    const s=parseSnapshot({format:'tempo-air-v1',captured:endTime,streams:{sleep:[{sleep}]}}).streams.sleep.pts[0];
+    return [sleepCard(s),sleepCard({...s,brief:[],stages:[]})];
+   });
+   assert.match(night[0],/Restless.*10m.*Brief awakenings.*1m.*98%.*Time to fall asleep.*0m/);
+   assert.match(night[1],/Stage breakdown unavailable/);
    await page.click('[data-range]');
    assert.ok((await page.locator('main').textContent()).includes('Daytime signals'));
    await page.click('[data-range]');

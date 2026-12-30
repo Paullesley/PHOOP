@@ -112,7 +112,7 @@ function home(r){
  <div class="subhead"><h2>Activity</h2>${button(icon('add',16)+' Log','data-work="new"','pill')}</div>
  <section class="card feed">${activities(r)}${link('Energy & nutrition','fork','data-tab="Nutrition"',finite(r.activeKcal)?num(r.activeKcal)+' active kcal':'')}</section>
  <button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
- <div class="times"><div>${icon('Sleep',19)}<b>${plan()}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
+ <div class="times"><div>${icon('Sleep',19)}<b>${plan(sleepPlan(r.d,rows,book).target)}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
 `;
 }
 function health(r){
@@ -129,11 +129,43 @@ function health(r){
  }).join('')+`<p>Blood oxygen is the average during the main sleep session. A dash indicates missing data.</p></section>
  <section class="card">${link('Trends','chart','data-tab="Trends"') }${link('Training history','Strength','data-tab="Training"')}</section>`+plotCard(r);
 }
+function sleepIndex(r){
+ const q=sleepQuality(r,rows,book.goal);
+ const label='Sleep quality · Beta';
+ if(q.score===null)return '<section class="card"><strong>'+label+'</strong><p>'+q.reason+'</p></section>';
+ return `<details class="card sleepIndex"><summary>${label}<strong>${q.score} / 100</strong></summary>
+ ${item('Time asleep vs goal',q.length+' / 60')}
+ ${item('Sleep efficiency',q.continuity+' / 25')}
+ ${item('Consistent timing',q.timing+' / 15')}
+ <p>Based on ${q.count} earlier nights. You usually sleep through ${Math.round(q.usual*100)}% of the sleep period. This night’s midpoint was ${q.shift} min from your usual time.</p>
+ <p>Experimental Tempo estimate. The first 30 minutes of timing variation have no penalty. Changing your sleep goal recalculates past scores.</p></details>`;
+}
+function sleepPlanner(r){
+ const p=sleepPlan(r.d,rows,book),b=p.breaks;
+ const extra=n=>n?'+'+duration(n):'No change';
+ return `<section class="card nightPlan">
+ <div class="flex"><h2>${r.d===day(Date.now())?'Tonight':'Next night'} · Beta</h2><strong>${duration(p.target)}</strong></div>
+ ${item('Planned window',plan(p.target)+' – '+book.wake)}
+ ${item('Sleep debt · '+p.nights+'/7 nights',duration(p.debt))}
+ ${item('Interruptions',b?b.count+' · '+duration(b.minutes)+' awake':'—')}
+ <details><summary>Plan breakdown</summary>
+ ${item('Saved goal',duration(book.goal))}
+ ${item('Sleep debt',p.debt==null?'—':extra(p.catchUp))}
+ <p>Each recorded night below your goal adds time. Longer nights reduce earlier shortfalls. Missing nights are skipped. The plan adds a quarter of the balance, up to 30 min.</p>
+ ${item('Training',p.typical?extra(p.training):'—')}
+ <p>${p.typical?'Your logged load was '+num(p.load)+' vs '+num(p.typical)+' on a typical training day.':'Log four earlier training days to compare effort × minutes.'} Above your 28-day median, the plan adds up to 20 min.</p>
+ ${item('Fragmentation',b&&p.usual!=null?extra(p.interruption):'—')}
+ <p>${!b?'Requires a continuous stage timeline without unclassified or restless periods.':p.usual==null?'Needs seven earlier staged nights in 28 days.':num(b.rate)+' interruptions per hour asleep, compared with your usual '+num(p.usual)+'.'} Extra interruptions add up to 10 min. Overlapping awakenings count once.</p>
+ <p>This experimental planning window leaves your goal and sleep score unchanged.</p></details></section>`;
+}
 function sleepView(r){
- const nights=recent(r.d).filter(x=>finite(x.minutes));
- const gap=nights.reduce((n,x)=>n+Math.max(0,book.goal-x.minutes),0);
  const manual=(!r.sleep||r.sleep.manual)?link(r.sleep?'Edit manual sleep':'Log sleep','Sleep','data-open="manualSleep"'):'';
- return weekly(r,true)+section('Sleep goal',item('Time asleep',duration(r.minutes))+item('Goal reached',formatScore(goalPct(r)))+item('Shortfall · '+nights.length+' nights',nights.length?duration(gap):'—')+manual+link('Schedule','clock','data-open="plan"',duration(book.goal))+'<p>Sleep is time asleep divided by your goal, capped at 100%. Shortfall counts missed minutes over the last seven days.</p>')+(r.sleep&&!r.sleep.manual?sleepCard(r.sleep):'')+(data.manual?'':plotCard(r));
+ const tracked=r.sleep&&!r.sleep.manual;
+ const summary=tracked?`<section class="card nightSummary">
+ <div>Time asleep<strong>${duration(r.minutes)}</strong><small>${clock(r.sleep.start)} – ${clock(r.sleep.t)}</small></div>
+ <div>Sleep goal<strong>${formatScore(goalPct(r))}</strong><small>${finite(r.minutes)?r.minutes>=book.goal?'Goal met':duration(book.goal-r.minutes)+' short':'Unavailable'}</small></div>
+ </section>`+sleepIndex(r)+sleepCard(r.sleep):'';
+ return summary+sleepPlanner(r)+weekly(r,true)+section('Sleep goal',(tracked?'':item('Time asleep',duration(r.minutes))+item('Goal reached',formatScore(goalPct(r))))+manual+link('Schedule','clock','data-open="plan"',duration(book.goal))+'<p>Sleep is time asleep divided by your goal, capped at 100%.</p>')+(data.manual?'':plotCard(r));
 }
 function needsRating(row){
  return !data.sample&&row.d===day(Date.now())&&!entry(row.d).trial;
@@ -467,7 +499,7 @@ function openTool(name){
    show('Choose day',rows.map((r,i)=>button(new Date(r.d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'long',year:'numeric'})+(i===pos?icon('tick'):''),'data-pos="'+i+'"','listrow')).reverse().join(''));
  }else if(name==='plan'){
    show('Sleep schedule',sampleNote()+`<form id="plan">${qty('hours','Sleep goal in hours',book.goal/60,16,1,.25)}
-   ${field('wake','Target wake-up',book.wake,'type="time" required')}<p>Bedtime is the wake-up time minus your goal. This changes all sleep comparisons. No alarm is set.</p>${submit('Save schedule')}</form>`);
+   ${field('wake','Target wake-up',book.wake,'type="time" required')}<p>Tempo counts back from wake-up using your goal plus up to an hour for sleep debt, training and interruptions. Changing the goal updates past comparisons. No alarm is set.</p>${submit('Save schedule')}</form>`);
  }else if(name==='export'){
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(personal)],{type:'application/json'}));
    a.download='tempo-log-'+day(Date.now())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
