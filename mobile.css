@@ -278,3 +278,118 @@ nav .plus{box-shadow:0 0 16px #ffb5882b}
 #workout.sport-picked .sport-grid{display:none}
 .sport-head .ftext{padding:4px}
 .receipt .flex{gap:8px}
+
+/* Aurora */
+html{background:#030407}
+body{--bg:#08090f;--card:#151620;--line:#323140;--accent:#c9bcff;background:radial-gradient(ellipse 90% 380px at 50% 12%,#201a39,transparent),var(--bg)}
+.summary-link{align-items:center;justify-content:center;padding:0;min-height:0;height:302px;background:transparent;overflow:visible}
+.summary-link:before{inset:0 auto auto;width:235px;height:235px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#0c0b1d 30%,#2c2052 48%,transparent 68%)}
+.orbit-art{position:absolute;top:0;width:235px;height:235px;filter:drop-shadow(0 0 7px #bc82ff88);z-index:-1}
+.summary-link span{position:absolute;top:72px;font-size:14px;color:#e0dcff}
+.summary-link span svg:last-child{display:none}
+.summary-link b{position:absolute;top:91px;font-weight:380;font-size:68px;letter-spacing:-4px}
+.summary-link strong{position:absolute;top:234px;font-size:24px;font-weight:510;letter-spacing:-.9px}
+.summary-link small{position:absolute;top:267px;color:#bab5ce}
+.dial{padding:19px 17px;border-radius:28px;border:1px solid #ffffff29;box-shadow:inset 0 1px 14px #ffffff18;background:radial-gradient(ellipse at 90% 110%,#ec96ce,transparent 52%),radial-gradient(ellipse at 0 0,#485cdb,transparent 75%),#302450}
+.dial+.dial{background:radial-gradient(ellipse at 90% 110%,#ffb054,transparent 53%),radial-gradient(ellipse at 10% 0,#cf326d,transparent 75%),#622143}
+.dial span,.dial>svg{color:white}
+.dial b{font-size:clamp(29px,9vw,36px);font-weight:450;margin-top:15px;letter-spacing:-1.6px}
+.dial>svg{bottom:21px;width:32px}
+.monitors{background:#ffffff09;border-radius:24px;gap:0}
+.monitors .panel{background:none;border:0;padding:13px}
+.monitors .panel+.panel{border-left:1px solid #ffffff13;border-radius:0}
+.monitors .panel small{font-size:12px}
+nav{background:#201e2ac9}
+nav .plus{background:#f4efff}
+nav button.selected{color:#e0d2ff}
+.card.bedtime{background:linear-gradient(128deg,#282c56,#352143 68%,#6c394c)}
+@media(max-width:359px){.dial{padding:15px 12px}.dial>svg{width:25px}.monitors .panel{padding:11px 9px}}
+@media(prefers-reduced-motion:no-preference){
+ .orbit-art{animation:drift 16s ease-in-out infinite alternate}
+ @keyframes drift{from{transform:rotate(-12deg)}to{transform:rotate(25deg)}}
+}
+
+.monitors{overflow:hidden}.dial b{font-size:clamp(26px,8.4vw,35px)}
+
+/* Aurora surfaces. Keep each page's strongest colour near its main reading. */
+.plasma{position:absolute;top:0;width:235px;height:235px;filter:drop-shadow(0 0 7px #9066ff96);z-index:-1;pointer-events:none}
+.plasma+.orbit-art{display:none}
+body{--hue:255;--card:#15151f;--soft:#c1bfce;--line:#ffffff18;--accent:#c7b9ff;--glow:hsl(var(--hue) 92% 68%);--mist:hsl(var(--hue) 70% 50% / .19)}
+body:not([data-screen=Home]){background:radial-gradient(ellipse 100% 370px at 84% 0,var(--mist),transparent),radial-gradient(ellipse 75% 410px at 2% 115px,#6751b61a,transparent),var(--bg)}
+body[data-screen=Sleep]{--hue:226;--accent:#a4caff}
+body[data-screen=Health],body[data-screen=Trends]{--hue:185;--accent:#90ece6}
+body[data-screen=Strain],body[data-screen=Training]{--hue:348;--accent:#ffacb4}
+body[data-screen=Friends]{--hue:278}
+body[data-screen=Muscles]{--hue:201;--accent:#97deff}
+body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
+#main h1{font-size:32px;font-weight:550;letter-spacing:-1.25px;margin:8px 0 20px}
+#main h3{font-size:14px;font-weight:530;letter-spacing:0;text-transform:none;color:#cccada}
+#main h2{font-weight:580;letter-spacing:-.5px}
+.card,dialog{border:1px solid #ffffff0e;border-radius:25px}
+.card:not(.feed,.bedtime,.friendcard,.weekly,.anatomy,.receipt,.standings,.trophy-case,.overview){background:linear-gradient(140deg,#ffffff05,transparent),var(--card)}
+#main .pill,dialog .pill{background:#ffffff10;color:var(--accent)}
+#main .listrow{min-height:58px}
+.listrow>svg:first-child{color:var(--accent)}
+.listrow small,.activity small{font-size:13px}
+.primary,#main .primary{background:#f1edff;color:#161222}
+#main .big{font-weight:420;font-size:42px;letter-spacing:-1.6px}
+#main .big small{letter-spacing:0;font-size:14px}
+#main .weekly{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 110% 110%,#ec8bc393,transparent 56%),radial-gradient(ellipse at -4% 0%,#36428d,transparent 80%),#191934;padding:20px}
+[data-screen=Recovery] #main .weekly{background:radial-gradient(ellipse at 100% 120%,#ffb58094,transparent 52%),radial-gradient(ellipse at 0% -5%,#86346d,transparent 78%),#211733}
+.weekly output{font-size:28px;font-weight:420;color:white;letter-spacing:-1px}
+.weekly small{color:#ece7ff}
+.bars button{color:#efeaff}
+.bars i{border-radius:12px;width:34%;background:linear-gradient(white,var(--tone));opacity:.62}
+.bars [aria-pressed=true] i{box-shadow:0 0 17px var(--tone);outline:none}
+.bars [aria-pressed=true]{color:white}
+[data-screen=Strain] #main .card:first-of-type,[data-screen=Training] #main .card:first-of-type,[data-screen=Nutrition] #main .card:first-of-type{background:radial-gradient(ellipse at 104% -10%,#ff943c7a,transparent 44%),linear-gradient(150deg,#712342,#34182f 48%,#17131f)}
+[data-screen=Health] #main .card:first-of-type{background:linear-gradient(145deg,#15383d,#111923 75%)}
+[data-screen=Health] .vital b{color:#a6fff2;font-size:18px;font-weight:470}
+[data-screen=Health] .vital{min-height:64px}
+#main .anatomy{background:radial-gradient(ellipse at 50% 35%,#163952,transparent 70%),#10131f}
+.figures svg{filter:drop-shadow(0 0 9px #71d6ff36)}
+.musclerow .rail i{box-shadow:0 0 10px #86caff40}
+.seg,.fchips,.frange{border-radius:24px}
+#main .seg button{border-radius:24px;min-height:42px}
+#main .seg .active,#main .fchips .active,#main .frange .active{background:#ddd5ff;color:#1c1636}
+#main .ratings input:checked+span{background:var(--accent);color:#1c1331}
+#main .ratings span{border-radius:50%;max-width:48px}
+#main .ratings{justify-content:space-around}
+#main .card.feed{background:linear-gradient(145deg,#ffffff0e,#ffffff05)}
+#main .activity>i{color:#b3b6ff;background:#afaaff10}
+#main .bedtime{background:radial-gradient(ellipse at 95% 110%,#c8658a85,transparent 60%),linear-gradient(135deg,#233061,#221b36)}
+#sheet,#sheet:has(#workout){border:1px solid #ffffff19;border-radius:30px;background:radial-gradient(ellipse 100% 260px at 80% 0,#462a62a6,transparent),#12121dfc}
+#sheet::backdrop{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#sheet input,#sheet select,#sheet textarea,#workout :is(select,input){border-color:#ffffff16;background-color:#0909138c;border-radius:15px}
+#sheet .sport-head select,#sheet .effort-step input{background:none;border:0}
+#workout .sport-grid button{min-height:80px;border-radius:21px;background:linear-gradient(145deg,#ffffff12,#ffffff04);font-weight:500}
+#workout .sport-grid button svg{color:#cdc9ff}
+#workout .sport-grid [aria-pressed=true]{background:radial-gradient(ellipse at 100% 110%,#ffb765,transparent 57%),linear-gradient(135deg,#e23a78,#6f1d49);box-shadow:inset 0 0 14px #ffc7f541;color:white;border-color:#ffffff26}
+#workout .sport-grid [aria-pressed=true] svg{color:white}
+#workout .effort-step{background:radial-gradient(ellipse at 95% 135%,#f17d99b0,transparent 52%),linear-gradient(120deg,#323876,#422b67);border-radius:21px}
+#workout .effort-step input{color:white;font-size:29px;font-weight:430}
+#workout .effort-step button{color:white;background:#ffffff19}
+#workout #sets .setrow{background:#ffffff08;border-color:#ffffff13}
+#workout .set-tools button:first-child{background:#dad3ff;color:#16112d}
+#workout #previous{color:#c1c4ff}
+#main .receipt{background:radial-gradient(ellipse at 100% 0,#dc578e75,transparent 75%),linear-gradient(140deg,#273774,#18182b)}
+#main .receipt strong{font-size:20px;font-weight:500}
+@media(max-width:359px){#main h1{font-size:29px}.vital{gap:6px}#main .vital b{font-size:15px}}
+
+
+.load-arc{position:relative;margin:10px auto 18px;max-width:320px}
+.load-arc>div{position:absolute;inset:24% 0 0;display:grid;justify-items:center;align-content:end}
+.load-arc>div svg{color:#ffc8af}
+.load-arc b{font-weight:380;letter-spacing:-3px;font-size:clamp(43px,14vw,63px);line-height:1.1}
+.load-arc>svg{display:block;width:100%;filter:drop-shadow(0 0 7px #fe709756)}
+.spark{stroke:#8cf4ee;stroke-width:1.9;fill:none;width:48px;stroke-linecap:round;margin-left:auto}
+.spark+b{margin-left:0}
+@media(max-width:374px){.spark{display:none}.spark+b{margin-left:auto}}
+[data-screen=More] #main .card:nth-of-type(2){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;background:transparent;border:none}
+[data-screen=More] #main .card:nth-of-type(2) .listrow{background:radial-gradient(ellipse at 100% 110%,#43448788,transparent 75%),#19192a;flex-direction:column;align-items:start;justify-content:center;padding:16px 12px;border-radius:23px;font-size:14px;min-height:96px;border:1px solid #ffffff09}
+[data-screen=More] #main .card:nth-of-type(2) .listrow:nth-child(odd){background:radial-gradient(ellipse at 100% 110%,#77346688,transparent 75%),#23192a}
+[data-screen=More] #main .card:nth-of-type(2) .listrow svg:last-child,[data-screen=More] #main .card:nth-of-type(2) small:empty{display:none}
+#main .ratings input:checked+span{background:linear-gradient(150deg,#fdc3e8,#b7a1ff);box-shadow:0 0 16px #bd81ed42}
+#main .ratings span{min-height:44px;min-width:40px}
+#main .weekly .bars button{position:relative}
+#main .weekly .bars button:before{content:"";position:absolute;top:10px;bottom:27px;width:1px;background:#ffffff16;z-index:-1}

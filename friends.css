@@ -107,3 +107,16 @@ main:has(.circle-tabs) h1{font-size:32px;letter-spacing:-1.2px;margin-bottom:13p
 .ring-grid>div>div:nth-child(1) b{color:#ff537f}
 .ring-grid>div>div:nth-child(2) b{color:#b2fa0a}
 .ring-grid>div>div:nth-child(3) b{color:#00eaff}
+
+#main .circle-tabs{background:#ffffff09;border:1px solid #ffffff0e}
+#main .circle-tabs .chosen{background:#e6deff;color:#161326}
+#main .highlight{background:radial-gradient(ellipse at 90% 120%,#ffa84f,transparent 49%),radial-gradient(ellipse at 12% -10%,#cc326f,transparent 82%),#441a3a;box-shadow:inset 0 1px 16px #ffffff24;border-radius:30px}
+#main .highlight:nth-child(even){background:radial-gradient(ellipse at 90% 120%,#d490da,transparent 54%),radial-gradient(ellipse at 15% 5%,#4955d2,transparent 80%),#232048}
+#main .highlight small{color:#fff7fa}
+#main .friendcard{background:linear-gradient(112deg,#1b1a2b,#13131d);border-color:#ffffff0e}
+#main .circle-row{color:#eef0ff}
+.mini-trend i{background:linear-gradient(#beccff,#9e7afa)}
+#main .overview,#main .trophy-case,#main .standings{background:radial-gradient(ellipse 80% 180px at 100% 0,#433570,transparent),#151421}
+#main .friendtoolbar .pill{color:white;background:#ffffff13}
+#main .selfbutton .portrait{background:linear-gradient(130deg,#a33369,#5046a7);color:white}
+#main .race-line progress{accent-color:#bcacff}

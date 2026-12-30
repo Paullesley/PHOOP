@@ -9,9 +9,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await page.goto(require('url').pathToFileURL(require('path').resolve('index.html')).href);
  const snap=async name=>{
   await page.evaluate(()=>Promise.all(document.getAnimations().filter(a=>a.effect.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{}))));
-  await page.screenshot({path:'docs/dusk/'+name+'.png'});
+  await page.screenshot({path:'docs/aurora/'+name+'.png'});
  };
  await snap('Today');
+ assert.equal(await page.locator('canvas.plasma').count(),1);
+ for(const name of ['Health','More','Muscles','Training','Journal','Sleep','Recovery','Strain']){
+   await page.evaluate(n=>go(n,true),name);
+   await snap(name);
+ }
+ await page.click('nav [data-tab="Home"]');
  for(const name of ['Sleep','Recovery','Friends']){
   await page.click('[data-tab="'+name+'"]');
   if(name==='Friends'){

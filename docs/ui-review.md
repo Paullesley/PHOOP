@@ -1,3 +1,11 @@
+# Aurora
+
+Use npm run aurora after changing scripts/aurora-entry.js. Commit the generated aurora.js alongside the source for file previews and Worker builds. The bundle contains Three.js vector and Euler math and GSAP, with no remote scripts. Motion follows reduced-motion settings and the canvas is paused outside the viewport. SVG serves as a fallback. The animated rim is decorative. Only the central number represents the score.
+
+Refresh the synthetic screenshots in docs/aurora with node scripts/dusk.cjs. Compare with docs/dusk. Review the first screen at 320 and 390 pixels, including pending scores, and check navigation with reduced motion. Physical iPhone performance remains to be measured.
+
+Local guidance under .agents/skills/frontend-design contains Anthropic's frontend-design skill and selected Impeccable reference material in impeccable-reference. The Impeccable CLI and telemetry workflow are not installed. The visual direction follows the supplied recording. Retain contrast under bright edges, readable labels for missing measurements, and no additional data collection.
+
 # Circle and workout update
 
 [Friends](dusk/Friends.png) · [Profile](dusk/Profile.png) · [Compete](dusk/Compete.png) · [Awards](dusk/Awards.png) · [Log](dusk/Log.png) · [Summary](dusk/Summary.png)

@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "A private, self-hosted fitness dashboard for friends.",
   "scripts": {
+    "aurora": "esbuild scripts/aurora-entry.js --bundle --minify --legal-comments=inline --outfile=aurora.js",
     "setup": "node scripts/setup.mjs",
     "build": "node cloud/build.mjs",
     "test": "node scripts/test.mjs",
@@ -11,7 +12,10 @@
     "friends": "node friends-server.cjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
+    "gsap": "3.15.1",
     "playwright": "1.55.0",
+    "three": "0.188.0",
     "wrangler": "4.177.0"
   }
 }

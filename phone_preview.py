@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 BASE = Path(__file__).resolve().parent
 ASSETS = {"/" + name: name for name in (
-    "friends-core.js", "friends.js", "friends.css",
+    "friends-core.js", "friends.js", "aurora.js", "friends.css",
     "muscles.js", "muscle-ui.js", "muscles.css",
     "index.html", "mobile.css", "style.css", "data.js", "model.js", "recovery.js", "app.js", "mobile.js", "README.md"
 )}

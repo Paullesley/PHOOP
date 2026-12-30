@@ -31,16 +31,22 @@ const habits={late:'Late meal',caffeine:'Caffeine after 2 pm',alcohol:'Alcohol',
 const vitals=[RHR,NIGHT,BREATH,'oxygen',TEMP];
 const sampleNote=()=>data.sample?'<p class="hint">Sample mode · Edits reset on reload. Choose Personal to keep your own entries.</p>':'';
 const tempoMark=`<svg width="29" height="29" viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke-linecap="round" stroke-width="13"><path stroke="#ffcf96" d="M13 61L27 38"/><path stroke="#ff916e" d="M35 76L65 24"/><path stroke="#d0b5ff" d="M73 62L87 39"/></svg>`;
-const horizon=`<svg class="horizon" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">
- <defs><linearGradient id="sky" x2=".2" y2="1"><stop stop-color="#73559b"/><stop offset=".54" stop-color="#e59092"/><stop offset="1" stop-color="#ffd496"/></linearGradient>
- <radialGradient id="halo"><stop stop-color="#ffdd97"/><stop offset="1" stop-color="#ffb483" stop-opacity="0"/></radialGradient></defs>
- <path fill="url(#sky)" d="M0 0H400V200H0Z"/><circle cx="307" cy="97" r="106" fill="url(#halo)"/>
- <g fill="#fff5df"><circle cx="254" cy="39" r="1.3"/><circle cx="355" cy="62" r="1"/><circle cx="221" cy="67" r=".9"/><circle cx="331" cy="25" r=".9"/></g>
- <circle fill="#fff0bd" cx="307" cy="97" r="31"/>
- <path fill="#b2677e" d="M0 145Q75 69 159 117T306 123T400 81V200H0"/>
- <path fill="#75466c" d="M0 96Q83 67 175 117T311 150T400 113V200H0"/>
- <path fill="#443253" d="M0 169Q89 116 191 151T400 128V200H0"/>
- <path fill="#292039" d="M0 116Q99 115 184 163T400 158V200H0"/></svg>`;
+// Layered contours make a translucent rim without a WebGL dependency.
+const orbitArt=(()=>{
+ const lines=Array.from({length:12},(_,k)=>{
+   const t=k/11;
+   const pts=Array.from({length:121},(_,i)=>{
+     const a=i*Math.PI/60;
+     const radius=83+14*t+9*Math.sin(a*3+t*4)+5*Math.cos(5*a-t*5);
+     return [(120+radius*Math.cos(a)).toFixed(1),(120+radius*Math.sin(a)).toFixed(1)].join(',');
+   });
+   return `<polygon points="${pts.join(' ')}" stroke-opacity="${.16+.35*t}"/>`;
+ }).join('');
+ return `<svg class="orbit-art" viewBox="0 0 240 240" aria-hidden="true"><defs>
+ <linearGradient id="rim" x1="0" y1="0" x2=".65" y2="1">
+ <stop stop-color="#5e4bff"/><stop offset=".24" stop-color="#86eaff"/><stop offset=".5" stop-color="#8461ff"/><stop offset=".77" stop-color="#ff8ce3"/><stop offset="1" stop-color="#ffba77"/></linearGradient>
+ </defs><g fill="none" stroke="url(#rim)" stroke-width=".82">${lines}</g></svg>`;
+})();
 function dial(name,value,color){
  const strain=name==='Strain',v=value==null?0:value/(strain?21:100);
  return button(`<span>${icon(name,17)}${name}</span><b>${value==null?'—':strain?value.toFixed(1):value+'%'}</b>
@@ -93,7 +99,7 @@ function home(r){
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
  return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
- <button class="summary-link" data-tab="Recovery">${horizon}
+ <button class="summary-link" data-tab="Recovery">${orbitArt}
  <span>${icon('Recovery',18)} Recovery ${arrow}</span><b>${rec??'—'}</b>
  <strong>${status}</strong><small>${data.sample?'Sample · ':''}Experimental score</small></button>
  <div class="dials">${dial('Sleep',goalPct(r),'#c5b4ff')}${dial('Strain',load.score,'#ffad80')}</div>
@@ -112,7 +118,13 @@ function health(r){
  const prior=recent(r.d,8).slice(0,-1);
  return `<section class="card"><div class="flex"><h2>Health monitor</h2><small>Prior 7d median</small></div>`+[...vitals,'steps'].map(id=>{
  const med=median(prior.map(x=>x[id]));
- return `<div class="vital">${heading(id)}<b>${num(r[id])} <small>${metrics[id][1]}</small></b><small>${num(med)}</small></div>`;
+ const series=recent(r.d).map(x=>x[id]),valid=series.filter(finite);
+ const min=Math.min(...valid),span=Math.max(...valid)-min;
+ const graph=valid.length>1?`<svg class="spark" viewBox="0 0 56 26" aria-hidden="true">${series.map((v,i)=>{
+   const y=n=>22-18*(span?(n-min)/span:.5);
+   return finite(v)&&finite(series[i-1])?`<path d="M${(i-1)*9+1} ${y(series[i-1])}L${i*9+1} ${y(v)}"/>`:'';
+ }).join('')}</svg>`:'';
+ return `<div class="vital">${heading(id)}${graph}<b>${num(r[id])} <small>${metrics[id][1]}</small></b><small>${num(med)}</small></div>`;
  }).join('')+`<p>Blood oxygen is the average during the main sleep session. A dash indicates missing data.</p></section>
  <section class="card">${link('Trends','chart','data-tab="Trends"') }${link('Training history','Strength','data-tab="Training"')}</section>`+plotCard(r);
 }
@@ -216,9 +228,16 @@ function trialSubmit(id,x){
  }
  finishEdit();window.scrollTo(0,0);
 }
+function loadArc(score){
+ const fraction=finite(score)?score/21:0;
+ return `<div class="load-arc"><svg viewBox="0 0 300 148" aria-hidden="true">
+ <defs><linearGradient id="heat"><stop stop-color="#ff9c56"/><stop offset=".5" stop-color="#ff6696"/><stop offset="1" stop-color="#c0a2ff"/></linearGradient></defs>
+ ${Array.from({length:64},(_,i)=>`<path d="M150 7l.01 ${i%9===0?23:15}" transform="rotate(${i*170/63-85} 150 148)" stroke="${i<64*fraction?'url(#heat)':'#ffffff33'}" stroke-width="3.2" stroke-linecap="round"/>`).join('')}</svg>
+ <div>${icon('Strain',23)}<b>${formatScore(score,'')}</b><small>out of 21</small></div></div>`;
+}
 function strainView(r){
  const a=loadScore(r.d);
- return section('Training strain',`<div class="big">${formatScore(a.score,'')} <small>/ 21</small></div><p>Estimated from logged and confirmed sessions. Imported activities need an effort rating before they count.</p>
+ return section('Training strain',`${loadArc(a.score)}<p>Estimated from logged and confirmed sessions. Imported activities need an effort rating before they count.</p>
  ${item('Session load',num(a.load))}${item('Last 7 days · total load',num(recent(r.d).reduce((n,x)=>n+loadScore(x.d).load,0)))}
  <p>Session load is minutes × perceived effort (1–10), summed for the day. Strain = 21 × (1 − exp(−load / 420)). This custom scale does not measure all-day cardiovascular strain.</p>`)+section('Sessions',muscleLink()+activities({...r,sleep:null})+link('Log activity','add','data-work="new"')+link('View history','chart','data-tab="Training"'));
 }
@@ -256,6 +275,7 @@ function more(){
 const views={Friends:friendsPage,Muscles:muscleView,Validation:validationView,Home:home,Health:health,Sleep:sleepView,Recovery:recoveryView,Strain:strainView,Journal:journal,Training:training,Nutrition:nutrition,Insights:insights,More:more,Trends:trends,'Data lab':lab};
 let back=[];
 function render(){
+ document.body.dataset.screen=tab;
  const r=todayRow(),date=r.d===day(Date.now())?'Today':shortDate(r.d);
  const head=tab==='Home'?'<em>'+tempoMark+'Tempo</em>':button(icon('left',22)+ ' Back','data-back','back');
  el('top').innerHTML=`${head}<div class="daynav">${button(icon('left',17),'data-move="-1" aria-label="Previous date" '+(pos===0?'disabled':''))}
@@ -267,6 +287,7 @@ function render(){
  else resetFriendView();
  el('main').innerHTML=(saveWarning?'<p role="alert">'+saveWarning+'</p>':'')+(tab==='Home'?'':`<h1>${tab}</h1>`)+views[tab](r);
  globalThis.tempoSync?.paint();globalThis.tempoFit?.paint();
+ globalThis.tempoAurora?.(tab);
 }
 function go(next,root=false){
  if(root||next==='Home')back=[];
