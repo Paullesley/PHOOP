@@ -30,11 +30,33 @@ async function run(root,key) {
      const fallback=await host.reload();
      assert.equal(fallback.fromServiceWorker(),true);
      await host.getByText('Waiting for a signal').waitFor();
+     assert.equal(await host.locator('#quick').isVisible(),false);
    } finally {
      await host.context().setOffline(false);
    }
    await host.goto(root+manifest.start_url);
    await login(host,key);
+   await host.waitForSelector('.fit-welcome');
+   assert.equal(await host.evaluate(()=>sessionStorage.getItem('tempo.work.active')),'tempo.work.v1.owner.');
+   await host.context().setOffline(true);
+   try{
+     await host.reload();
+     assert.ok(await host.isVisible('#quick'),JSON.stringify({errors,active:await host.evaluate(()=>!!sessionStorage.getItem('tempo.work.active')),assets:await host.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))}));
+     await host.fill('#quick [name=lift]','Offline row');
+     await host.fill('#quick [name=reps]','9');
+     await host.fill('#quick [name=kg]','42');
+     await host.click('#quick button:not([type])');
+     await host.getByText(/Draft saved on this device/).waitFor();
+   }finally{await host.context().setOffline(false);}
+   await host.reload();
+   await host.click('[data-drafts]');await host.click('[data-resume]');
+   assert.equal(await host.inputValue('#workout [name=lift]'),'Offline row');
+   await host.fill('#workout [name=reps]','11');await host.reload();
+   await host.click('[data-drafts]');await host.click('[data-resume]');
+   assert.equal(await host.inputValue('#workout [name=reps]'),'11');
+   await host.click('[data-dismiss]');await host.click('[data-drafts]');
+   await host.click('[data-drop]');await host.click('[data-confirm-drop]');
+   console.log('Signed-in offline capture and draft recovery after reload passed.');
    await host.waitForSelector('.fit-welcome');
    if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/welcome.png'});
    await host.click('.fit-welcome');

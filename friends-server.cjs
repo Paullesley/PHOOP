@@ -5,7 +5,7 @@ const path=require('node:path'),os=require('node:os'),rules=require('./friends-c
 const random=()=>crypto.randomBytes(32).toString('hex');
 const hash=str=>crypto.createHash('sha256').update(str).digest('hex');
 const groupCode=()=>crypto.randomBytes(8).toString('hex').toUpperCase();
-const assets=new Set(('index.html style.css mobile.css muscles.css data.js model.js recovery.js app.js muscles.js muscle-ui.js personal-tools.js mobile.js friends-core.js friends.js aurora.js friends.css README.md').split(' '));
+const assets=new Set(('index.html style.css mobile.css muscles.css data.js model.js recovery.js app.js muscles.js muscle-ui.js personal-tools.js training-tools.js daily-tools.js workout-drafts.js mobile.js friends-core.js friends.js aurora.js friends.css README.md').split(' '));
 function diskStore(dir){
  fs.mkdirSync(dir,{recursive:true,mode:0o700});
  const keyfile=path.join(dir,'key.bin'),file=path.join(dir,'friends.bin');

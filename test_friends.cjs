@@ -11,6 +11,13 @@ function coreTest(){
  assert.throws(()=>rename('friend','Alex'));
  assert.throws(()=>rename('owner','Morgan'));
  rename('owner','Taylor');
+ const note=text=>rules.change(legacy,'owner',{action:'note',target:'friend',text},Date.now());
+ assert.throws(()=>note('<bad>'));
+ note('👏');
+ const notes=()=>rules.view(legacy,'friend',Date.now()).friends[0].notes;
+ assert.equal(notes()[0].mine,false);
+ rules.change(legacy,'owner',{action:'clearNotes',target:'friend'},Date.now());
+ assert.deepEqual(notes(),[]);
  assert.equal(rules.view(legacy,'friend',Date.now()).friends[0].name,'Taylor'); }
  const d=rules.fresh(),now=Date.now();
  const apply=(id,action,params={},at=now)=>rules.change(d,id,{action,...params},at,()=>'ONEUSE');

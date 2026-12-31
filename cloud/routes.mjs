@@ -30,7 +30,7 @@ export async function serve(request,files,group) {
     const match=headers.get('cookie')?.match(/(?:^|;\s*)__Host-tempo=([a-f0-9]{48})(?:;|$)/);
     const session=match?await hash(match[1]):null;
     if(request.method==='GET'&&Object.hasOwn(files,path)) {
-      if(['/sw.js','/offline.html','/tempo.webmanifest','/tempo-180.png','/tempo-192.png','/tempo-512.png','/account.js','/vault.js','/privacy.html','/account.css','/login.html'].includes(path))return asset(files,path);
+      if(['/sw.js','/offline.html','/offline-workout.js','/tempo.webmanifest','/tempo-180.png','/tempo-192.png','/tempo-512.png','/account.js','/vault.js','/privacy.html','/account.css','/login.html'].includes(path))return asset(files,path);
       const account=session&&await group.identity(session);
       if(!account) return path==='/index.html'?asset(files,'/login.html'):fail(401,'Sign in first.');
       return asset(files,path,account);

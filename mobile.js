@@ -162,6 +162,7 @@ function home(r){
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
  return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
+ <div id="workNotice">${workoutDrafts.banner()}</div>
  <div id="personalNotice">${personalNotice(r)}</div>
  ${reviewQueue(r)}
  <button class="summary-link" data-tab="Recovery">${orbitArt}
@@ -346,7 +347,7 @@ function strainView(r){
 function training(r){
  const list=Object.keys(book.days).filter(d=>d<=r.d).sort().reverse().flatMap(d=>(entry(d).workouts||[]).map((w,i)=>({...w,d,i})));
  const week=list.filter(w=>Date.parse(r.d)-Date.parse(w.d)<7*86400000);
- return section('Last 7 days',muscleLink()+item('Workouts',week.length)+item('Strength volume',num(week.reduce((a,w)=>a+volume(w),0))+' kg')+item('Cardio time',duration(week.filter(w=>w.type!=='Strength').reduce((n,w)=>n+w.mins,0)))+item('Distance',num(week.reduce((a,w)=>a+(w.km||0),0))+' km')+link('Log activity','add','data-work="new"'))+
+ return '<div id="workNotice">'+workoutDrafts.banner()+'</div>'+section('Last 7 days',muscleLink()+item('Workouts',week.length)+item('Strength volume',num(week.reduce((a,w)=>a+volume(w),0))+' kg')+item('Cardio time',duration(week.filter(w=>w.type!=='Strength').reduce((n,w)=>n+w.mins,0)))+item('Distance',num(week.reduce((a,w)=>a+(w.km||0),0))+' km')+link('Log activity','add','data-work="new"'))+
  section('Logged sessions',list.map(w=>activity(w.type==='Strength'?'Strength':'cardio', '#32b6ff',esc(w.type),shortDate(w.d)+' · '+duration(w.mins),w.type==='Strength'&&w.sets.length?num(volume(w))+' kg':pace(w)||w.effort+'/10',`data-work="${w.i}" data-day="${w.d}"`)).join('')||'<p>No entries yet.</p>');
 }
 function journal(r){
@@ -388,10 +389,10 @@ function nutrition(){
    item('Complete days',e.complete+' / 28')+
    item('Weigh-ins · first / last week',e.first+' / '+e.last)+
    '<p>Uses the previous 28 days of complete food logs, with at least three weigh-ins in each end week. When median weights are within 1%, average intake approximates daily expenditure. Logging errors and fluid changes affect this estimate.</p>');
- return panel+section('Daily totals',item('Food energy',num(mealTotal('kcal'))+' kcal')+item('Protein',num(mealTotal('protein'))+' g')+item('Water',num(mealTotal('water'))+' ml'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
+ return bodyPanel(r,e)+panel+section('Daily totals',item('Food energy',num(mealTotal('kcal'))+' kcal'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
 }
 function more(){
- return section('Personal plan',link('My setup','Home','data-tab="Setup"')+link('Data coverage','Health','data-tab="Coverage"')+link('Training programme','Strength','data-tab="Programme"')+link('Reports','chart','data-tab="Reports"')+link('Customise home','Home','data-customise')+link('Rest mode','Sleep','data-dayrest',current().restMode?'On':'Off'))+
+ return personalUpdates()+section('Personal plan',link('My setup','Home','data-tab="Setup"')+link('Data coverage','Health','data-tab="Coverage"')+link('Training programme','Strength','data-tab="Programme"')+link('Reports','chart','data-tab="Reports"')+link('Customise home','Home','data-customise')+link('Rest mode','Sleep','data-dayrest',current().restMode?'On':'Off'))+
  section('My data',(tempoAccount?'<button class="listrow" data-fit="open"><span>Fitbit</span><small data-fit-status>Connect</small></button><button class="listrow" data-sync="open"><span>Account sync</span><small data-sync-state>Checking…</small></button>':'')+link('Journal','Journal','data-tab="Journal"')+link('Data source','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+link('Data lab','Health','data-tab="Data lab"')+link('Trends','chart','data-tab="Trends"'))+
  section('Daily tools',muscleLink()+link('Sleep schedule','Sleep','data-open="plan"')+link('Training history','Strength','data-tab="Training"')+link('Nutrition','fork','data-tab="Nutrition"')+link('Habit insights','chart','data-tab="Insights"'))+
  (tempoAccount?section('Account',`<p>Your Friends profile and shared weeks follow your sign-in. Use your own browser profile on this device.</p>${globalThis.tempoKeyReminder?.()||''}${tempoAccount==='owner'?'<button class="listrow" data-group="list">Manage group</button>':''}<button class="listrow" data-group="logout">Sign out</button>`):'')+
@@ -406,8 +407,8 @@ function render(){
  el('top').innerHTML=`${head}<div class="daynav">${button(icon('left',17),'data-move="-1" aria-label="Previous date" '+(pos===0?'disabled':''))}
  ${button(date,'data-open="dates"','date')}${button(icon('chevron',17),'data-move="1" aria-label="Next date" '+(pos===rows.length-1?'disabled':''))}</div>
  <button id="mode" data-open="source" class="${data.sample?'':'real'}">${data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported'}</button>`;
- const active=['Coverage','Setup','Programme','Reports','Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
- el('nav').innerHTML=['Home','Health','add','Friends','More'].map(n=>n==='add'?button(icon('add',25),'data-open="add" aria-label="Quick add"','plus'):button(icon(n,22)+n,`data-tab="${n}" aria-pressed="${n===active}"`,n===active?'selected':'')).join('');
+ const active=['Programme','Training','Muscles'].includes(tab)?'Programme':['Coverage','Setup','Programme','Reports','Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
+ el('nav').innerHTML=['Home','Health','Programme','add','Friends','More'].map(n=>n==='add'?button(icon('add',25),'data-open="add" aria-label="Quick add"','plus'):button(icon(n==='Programme'?'Strength':n,22)+({Home:'Today',Programme:'Train'}[n]||n),`data-tab="${n}" aria-pressed="${n===active}"`,n===active?'selected':'')).join('');
  if(tab==='Friends')el('top').querySelector('.daynav').innerHTML='<span class="socialheading">Tempo</span>';
  else resetFriendView();
  el('main').innerHTML=(saveWarning?'<p role="alert">'+saveWarning+'</p>':'')+(tab==='Home'?'':`<h1>${tab}</h1>`)+views[tab](r);
@@ -424,6 +425,7 @@ function setData(next){
  const d=next.dates.map(x=>summary(next,x));
  rows=d;data=next;pos=d.length-1;fullDay=false;signal=HR;
  book=data.sample?demoBook(data.dates):personal;
+ workoutDrafts.identify();
  muscleTab='map';
  rows.forEach(applySleep);
  pairToday();
@@ -442,7 +444,8 @@ function setLine(s={}){
  const opts=choices.map(([value,label])=>'<option value="'+value+'" '+(s.rir===value?'selected':'')+'>'+label+'</option>').join('');
  return '<div class="setrow">'+field('lift','Exercise',s.lift,'list="exerciseNames" autocomplete="off" maxlength="48" required pattern=".*\\S.*"')+
  qty('kg','kg',s.kg,1500,0,.01)+qty('reps','Reps',s.reps,1000,1)+
- '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+'<small class="targetline"></small><small class="past-set"></small></div>';
+ '<label>RIR<select name="rir">'+opts+'</select></label>'+button(icon('close',17),'data-remove aria-label="Remove set"')+
+ '<select class="setKind" aria-label="Set type" name="kind"><option value="">Standard set</option><option value="pair" '+(s.kind==='pair'?'selected':'')+'>Superset with previous</option><option value="drop" '+(s.kind==='drop'?'selected':'')+'>Drop set</option></select><small class="targetline"></small><small class="past-set"></small></div>';
 }
 const sports=['Strength','Running','Cycling','Walking','Swimming','Other cardio'];
 function detectedSport(label){
@@ -500,19 +503,20 @@ function saveDetected(form,edit,usePlan=false){
  updateList('workouts','new',w);
  finishEdit();
 }
-function workout(id,imported){
- const w=current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
+function workout(id,imported,record){
+ const w=record?.w||current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
  const edit=id!=='new';
  const options=sports.map(n=>`<option ${n===w.type?'selected':''}>${n}</option>`).join('');
  const fallback=!edit&&!imported?routineFor(book,todayRow().d,Date.parse(todayRow().d+'T00:00:00')):null;
  show((edit?'Edit':'Log')+' activity · '+shortDate(todayRow().d),sampleNote()+`<form id="workout" data-index="${id}">
- <div class="sport-head"><strong>Activity</strong>${button('Show all','data-expand-sports','ftext')}<select aria-label="Activity" name="type">${options}</select></div>${sportTiles()}
+ <small class="workStatus" role="status" data-draft-status></small>
+ <div class="sport-head"><strong>Activity</strong><select aria-label="Activity" name="type">${options}</select></div>${sportTiles()}
  <div class="two">${field('time','Start',w.time,'type="time" required') }${qty('mins','Minutes',w.mins,1440,1)}</div>
  <div class="effort-step">${button('−','data-effort-step="-1" aria-label="Decrease effort"')}${qty('effort','Effort · 1–10',w.effort,10,1)}${button('+','data-effort-step="1" aria-label="Increase effort"')}</div>
  <div id="weights">
  ${fallback?button('Review '+esc(fallback.name)+' · '+shortDate(fallback.date),'data-restore-routine','pill'):''}
- <datalist id="exerciseNames">${[...new Set([...suggestions,...Object.keys(book.targets||{})])].map(name=>'<option value="'+esc(name)+'"></option>').join('')}</datalist>
- <div class="flex lift-head"><strong>Exercises</strong>${button(icon('clock',16)+' Rest 1:30','data-rest','pill')}</div>
+ <datalist id="exerciseNames">${[...new Set([...(book.gym?.favourites||'').split(',').map(x=>x.trim()).filter(Boolean),...suggestions,...Object.keys(book.targets||{})])].map(name=>'<option value="'+esc(name)+'"></option>').join('')}</datalist>
+ <div class="flex lift-head"><strong>Exercises</strong>${button(icon('clock',16)+' Rest '+restLabel(book.gym?.rest||90),'data-rest','pill')}</div>
  <div id="coach" aria-live="polite"></div>
  <div id="sets">${(w.sets.length?w.sets:[{}]).map(s=>setLine(s)).join('')}</div>
  <div class="two set-tools">${button('Repeat set' ,'data-set','pill')}${button('+ Exercise','data-new-lift','pill')}</div><p id="previous"></p> <label class="habit">Performance comparison<select name="skipPerformance"><option value="no">Normal</option><option value="yes" ${w.skipPerformance?'selected':''}>Deload / skip</option></select></label>
@@ -522,8 +526,10 @@ function workout(id,imported){
  <div id="distance">${field('km','Distance in km (optional)',w.km||'','type="number" min="0" max="3000" step="0.01" inputmode="decimal"')}</div>
  ${submit('Finish workout',edit)}</form>`);
  el('workout').reviewPlan=fallback;
+ workoutDrafts.bind(el('workout'),current().workouts?.[id],record);
  if(finite(w.fitStart))el('workout').dataset.fitStart=w.fitStart;
  toggleSport();
+ if(imported&&!record)workoutDrafts.persist(el('workout'));
 }
 function toggleSport(){
  const sport=el('workout').elements.type.value;
@@ -549,16 +555,17 @@ function updateVolume(){
  const inputRows=[...el('sets').children];
  const filled=sets.filter(s=>s.lift.trim());
  const idea=predictLift(book,todayRow().d,sets.map((s,i)=>({...s,rir:inputRows[i].querySelector('select').value})));
- coach.innerHTML=idea?button(`<small>${filled.length?'Up next':'Suggested opener'} · ${idea.count} prior session${idea.count===1?'':'s'}</small><strong>${esc(idea.lift)} ${icon('add',18)}</strong><span>${num(idea.kg)} kg × ${idea.reps} · Usually ${idea.sets} sets</span>`,'data-coach','coach-pick'):'<small>Log your usual exercises to teach Tempo your order.</small>';
+ coach.innerHTML=idea?button(`<small>${filled.length?'Up next':restore&&!restore.hidden?'Alternative opener':'Suggested opener'} · ${idea.count} prior session${idea.count===1?'':'s'}</small><strong>${esc(idea.lift)} ${icon('add',18)}</strong><span>${num(idea.kg)} kg × ${idea.reps} · Usually ${idea.sets} sets</span>`,'data-coach','coach-pick'):'<small>Log your usual exercises to teach Tempo your order.</small>';
  coach.hidden=form.dataset.index!=='new'||form.elements.skipPerformance.value==='yes';
  el('previous').textContent='Total volume · '+num(volume({sets}))+' kg';
 }
 function meal(id){
  const m=current().meals?.[id]||{food:'',kcal:0,protein:0,water:0};
  show('Meal or drink',sampleNote()+`<form id="meal" data-index="${id}">
- ${foodTools(m)}
+ ${foodTools(m)}${recipeTools()}
  ${field('food','Name',m.food,'maxlength="70" required pattern=".*\\S.*"')}
  ${qty('kcal','Energy (kcal)',m.kcal)}${qty('protein','Protein (g)',m.protein,1000,0,.1)}${qty('water','Water (ml)',m.water)}
+ ${Object.entries(macroFields).map(([k,label])=>optionalNumber(k,label+' (g)',m[k],10000)).join('')}
  ${submit('Save entry',id!=='new')}</form>`);
 }
 function openTool(name){
@@ -589,7 +596,7 @@ function openTool(name){
 function savePersonalMode(){try{localStorage.setItem(modeKey,'personal');}catch{}}
 function updateList(key,index,value){
  const list=[...(current()[key]||[])];
- if(value&&tempoAccount)value.uid=list[Number(index)]?.uid||(value.fitStart!=null?'fit-'+value.fitStart:crypto.randomUUID());
+ if(value&&tempoAccount)value.uid=list[Number(index)]?.uid||(value.fitStart!=null?'fit-'+value.fitStart:value.uid||crypto.randomUUID());
  if(index==='new')list.push(value);
  else if(value)list[Number(index)]=value;
  else list.splice(Number(index),1);
@@ -603,6 +610,18 @@ document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,v=new FormData(f),x=Object.fromEntries(v);
  if(f.dataset.social)return;
+ if(['foodGoals','measurements'].includes(f.id)){
+  const values=Object.fromEntries(Object.entries(x).filter(([,n])=>n!=='').map(([k,n])=>[k,Number(n)]));
+  if(f.id==='foodGoals'){book.foodGoals=values;save();}else writeDay({measurements:values});
+  render();return;
+ }
+ if(f.id==='circleGoal'){
+  book.circleGoals={...book.circleGoals,[rankBy]:+x.goal};save();render();return;
+ }
+ if(f.id==='gymOptions'){
+  book.gym={...book.gym,step:+x.step,rest:+x.rest,equipment:x.equipment.trim(),favourites:x.favourites.trim()};
+  save();sheet.close();render();return;
+ }
  if(f.id==='memberPlan'){
   book.preferences={nickname:x.nickname.trim(),focus:x.focus,days:+x.days,limit:+x.limit,reminder:x.reminder};
   save();sheet.close();render();return;
@@ -631,14 +650,18 @@ document.addEventListener('submit',e=>{
    book.goal=Math.round(Number(x.hours)*60);book.wake=x.wake;save();
  }else if(f.id==='workout'){
    const weights=v.getAll('kg'),reps=v.getAll('reps'),rir=v.getAll('rir');
-   const sets=v.getAll('lift').map((lift,i)=>({lift:lift.trim(),kg:+weights[i],reps:+reps[i],rir:rir[i]}));
+   const kinds=v.getAll('kind');
+   const sets=v.getAll('lift').map((lift,i)=>({lift:lift.trim(),kg:+weights[i],reps:+reps[i],rir:rir[i],...(kinds[i]?{kind:kinds[i]}:{})}));
    const saved={...(f.dataset.fitStart?{fitStart:Number(f.dataset.fitStart)}:{}),type:x.type,time:x.time,mins:+x.mins,effort:+x.effort,km:+x.km||0,sets,skipPerformance:x.skipPerformance==='yes'};
+   if(workoutDrafts.duplicate(f,saved))return;
+   if(f.dataset.index==='new'&&!data.sample)saved.uid=f.draft.id;
    updateList('workouts',f.dataset.index,saved);
+   workoutDrafts.complete(f);
    finishEdit();
    if(f.dataset.index==='new')sessionReceipt(saved);
    return;
  }else if(f.id==='meal'){
-   updateList('meals',f.dataset.index,{food:x.food.trim(),...(x.barcode?{barcode:x.barcode}:{}),kcal:+x.kcal,protein:+x.protein,water:+x.water});
+   updateList('meals',f.dataset.index,{food:x.food.trim(),...(x.barcode?{barcode:x.barcode}:{}),kcal:+x.kcal,protein:+x.protein,water:+x.water,...(x.carbs?{carbs:+x.carbs}:{}),...(x.fat?{fat:+x.fat}:{})});
  }
  finishEdit();
  if(f.id==='meal'&&tab!=='Nutrition')go('Nutrition');
@@ -653,6 +676,9 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');
  if(!b)return;
  const a=b.dataset;
+ if(workoutDrafts.click(b))return;
+ if(a.combineFoods!==undefined){combineFoods();return;}
+ if(gymAction(a))return;
  if(a.hideReceipt!==undefined){b.closest('.receipt').remove();return;}
  if(a.pilot){pilotAction(a.pilot);return;}
  if(a.customise!==undefined){
@@ -670,10 +696,10 @@ document.addEventListener('click',e=>{
  if(a.sport){
    el('workout').elements.type.value=a.sport;
    toggleSport();
-   el('workout').classList.add('sport-picked');
+
    return;
  }
- if(a.expandSports!==undefined){el('workout').classList.remove('sport-picked');return;}
+
  if(a.point){
    const chart=b.closest('.weekly');
    chart.querySelector('output').textContent=a.point;
@@ -735,9 +761,12 @@ document.addEventListener('click',e=>{
    if(b.textContent==='Delete entry'){b.textContent='Confirm deletion';return;}
    const f=b.closest('form');
    if(f.id==='manualSleep'){writeDay({sleep:null});applySleep(todayRow());finishEdit();return;}
-   updateList(f.id==='meal'?'meals':'workouts',f.dataset.index,null);finishEdit();return;
+   if(f.id==='workout')workoutDrafts.deleted(f);
+   updateList(f.id==='meal'?'meals':'workouts',f.dataset.index,null);
+   if(f.id==='workout')workoutDrafts.complete(f);
+   finishEdit();return;
  }
- if(a.erase!==undefined){personal=book=blank();save();finishEdit();setData(personalView());return;}
+ if(a.erase!==undefined){workoutDrafts.clear();personal=book=blank();save();finishEdit();setData(personalView());return;}
  if(a.tab||a.open||a.pos!=null)sheet.close();
  if(a.tab){if(a.tab==='Friends')resetFriendView();go(a.tab,!!b.closest('nav'));}
  else if(a.back!==undefined){tab=back.pop()||'Home';render();window.scrollTo(0,0);}
@@ -792,9 +821,12 @@ function sportTiles(){
  const recent=[...new Set(Object.keys(book.days).filter(d=>d<=todayRow().d).sort().reverse().flatMap(d=>(entry(d).workouts||[]).map(w=>w.type)))].filter(t=>sports.includes(t)).slice(0,2);
  return '<div class="sport-grid">'+[...new Set([...recent,...sports])].map(t=>button(icon(t,24)+'<span>'+t+'</span>'+(recent.includes(t)?'<i aria-label="Recent">•</i>':''),'data-sport="'+t+'"')).join('')+'</div>';
 }
+function restLabel(seconds){return Math.floor(seconds/60)+':'+pad(seconds%60);}
 function restTimer(b){
- const until=Date.now()+90000;
- if(b.dataset.running){delete b.dataset.running;b.textContent='Rest 1:30';return;}
+ const last=[...el('sets').querySelectorAll('[name=lift]')].reverse().find(x=>x.value.trim())?.value;
+ const seconds=book.gym?.rest||(last&&liftTargets(last,book)?.assist.length?120:90);
+ const until=Date.now()+seconds*1000;
+ if(b.dataset.running){delete b.dataset.running;b.textContent='Rest '+restLabel(seconds);return;}
  b.dataset.running=String(until);
  const tick=()=>{
   if(!b.isConnected||!sheet.open||b.dataset.running!==String(until))return;
@@ -824,6 +856,7 @@ function sessionReceipt(w){
  receipt.innerHTML=`<div class="flex"><b>${data.sample?'Sample · ':''}${esc(w.type)} saved</b>${button(icon('close'),'data-hide-receipt aria-label="Dismiss summary"')}</div>
  <p>${duration(w.mins)} · Effort ${w.effort}/10 · Session load ${num(w.effort*w.mins)}</p>
  ${w.sets.length?`<strong>${num(volume(w))} kg · ${work.length} working sets</strong><p>${esc(muscles.join(' · '))}</p>${records.map(s=>'<p>New heaviest lift · '+esc(s.lift)+' '+num(s.kg)+' kg</p>').join('')}${button('Muscle recovery '+arrow,'data-tab="Muscles"','pill')}`:w.km?num(w.km)+' km':''}`;
+ addSummary(receipt,w,records);
  el('main').prepend(receipt);
  window.scrollTo(0,0);
 }

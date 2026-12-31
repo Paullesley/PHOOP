@@ -57,6 +57,12 @@ function exportedBook(text) {
    for(const [key,value] of Object.entries(values))check(['sleep','steps','pulse','hrv'].includes(key)&&n(value));
   }
  }
+ if(log.circleGoals!==undefined)check(object(log.circleGoals)&&Object.entries(log.circleGoals).every(([k,v])=>Number.isInteger(v)&&v>0&&v<=({sessions:7,minutes:3000,steps:350000})[k]));
+ if(log.gym!==undefined){
+  const g=log.gym;
+  check(object(g)&&n(g.step)&&g.step>=.25&&g.step<=20&&n(g.rest)&&g.rest>=15&&g.rest<=600&&str(g.equipment)&&g.equipment.length<=100&&str(g.favourites)&&g.favourites.length<=300);
+ }
+ if(log.foodGoals!==undefined)check(object(log.foodGoals)&&Object.entries(log.foodGoals).every(([k,v])=>['water','fat','protein','carbs','weight'].includes(k)&&n(v)&&v<=10000));
  if(log.preferences!==undefined){
   const p=log.preferences;
   check(object(p)&&str(p.nickname)&&p.nickname.length<=32&&['Consistency','Strength','Muscle growth'].includes(p.focus));
@@ -69,6 +75,8 @@ function exportedBook(text) {
  }
  for(const [date,d] of Object.entries(log.days)){
    check(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&object(d));
+   if(d.energyLog!==undefined)check(object(d.energyLog)&&(d.energyLog.kg==null||n(d.energyLog.kg)&&d.energyLog.kg<=600)&&typeof d.energyLog.complete==='boolean');
+   if(d.measurements!==undefined)check(object(d.measurements)&&Object.entries(d.measurements).every(([k,v])=>['waist','hips','chest'].includes(k)&&n(v)&&v<=400));
    if(d.restMode!==undefined)check(typeof d.restMode==='boolean');
    if(d.sleep!==undefined)check(object(d.sleep)&&time(d.sleep.start)&&time(d.sleep.end)&&n(d.sleep.awake));
    if(d.check!==undefined){
@@ -96,9 +104,9 @@ function exportedBook(text) {
        if(x.uid!==undefined)check(str(x.uid)&&/^[a-z0-9-]{1,64}$/i.test(x.uid)&&!ids.has(x.uid));
        x.uid||='legacy-'+i;
        ids.add(x.uid);
-       if(k==='meals'){check(str(x.food)&&[x.water,x.kcal,x.protein].every(n)&&(x.barcode===undefined||str(x.barcode)&&/^\d{12,13}$/.test(x.barcode)));continue;}
+       if(k==='meals'){check([x.carbs,x.fat].every(v=>v===undefined||n(v)&&v<=10000)&&str(x.food)&&[x.water,x.kcal,x.protein].every(n)&&(x.barcode===undefined||str(x.barcode)&&/^\d{12,13}$/.test(x.barcode)));continue;}
        check(sports.includes(x.type)&&time(x.time)&&n(x.mins)&&n(x.effort)&&Array.isArray(x.sets)&&(x.km===undefined||n(x.km)));
-       for(const t of x.sets)check(object(t)&&str(t.lift)&&n(t.kg)&&n(t.reps)&&(!t.rir||['0','1','2','3','4','warmup'].includes(t.rir)));
+       for(const t of x.sets)check(object(t)&&str(t.lift)&&n(t.kg)&&n(t.reps)&&(t.kind===undefined||['pair','drop'].includes(t.kind))&&(!t.rir||['0','1','2','3','4','warmup'].includes(t.rir)));
      }
    }
  }

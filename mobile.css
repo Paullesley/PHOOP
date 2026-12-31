@@ -109,6 +109,7 @@ legend{padding:0;font-size:13px}
 .habit select{width:96px;font-size:15px;min-height:38px;margin:0;padding:6px}
 .setrow{display:grid;grid-template-columns:1.5fr .85fr .7fr auto;gap:6px;align-items:center}
 .setrow>*{min-width:0}
+#workout #sets .setKind{grid-column:1/-1;width:100%;min-height:44px;margin-top:6px}
 .setrow button{padding:4px;margin-top:18px}
 .setrow input{padding:9px 6px}
 .primary,.danger{width:100%;border-radius:25px;background:#f6f9fc;color:#111820;font-weight:650;min-height:46px;display:block;padding:11px;margin-top:15px;text-align:center}
@@ -239,7 +240,7 @@ nav{bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 24px);max-wid
 nav button.selected{color:#ffd4ae}
 nav .plus{box-shadow:0 0 16px #ffb5882b}
 @media(prefers-reduced-transparency:reduce){nav{background:#30283b}}
-#sheet:has(#workout){max-height:94dvh;border-radius:28px;background:linear-gradient(155deg,#403047,#201a2b 45%,#1b1624);padding:20px 16px}
+#sheet:has(#workout){height:94dvh;max-height:94dvh;border-radius:28px;background:linear-gradient(155deg,#403047,#201a2b 45%,#1b1624);padding:20px 16px}
 #sheet:has(#workout)>div:first-child{margin-bottom:4px}
 #sheet:has(#workout) h2{font-size:21px;letter-spacing:-.6px}
 #sheet:has(#workout) .hint{margin:5px 0 14px;font-size:12px}
@@ -273,9 +274,9 @@ nav .plus{box-shadow:0 0 16px #ffb5882b}
 }
 
 
-#workout [data-expand-sports]{display:none}
-#workout.sport-picked [data-expand-sports]{display:flex;min-height:44px;color:var(--accent);font-size:14px}
-#workout.sport-picked .sport-grid{display:none}
+
+
+
 .sport-head .ftext{padding:4px}
 .receipt .flex{gap:8px}
 
@@ -302,6 +303,14 @@ body{--bg:#08090f;--card:#151620;--line:#323140;--accent:#c9bcff;background:radi
 nav{background:#201e2ac9}
 nav .plus{background:#f4efff}
 nav button.selected{color:#e0d2ff}
+#nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px repeat(2,minmax(0,1fr));gap:0;justify-items:center}
+#nav button{width:100%;padding-inline:0;font-size:clamp(10px,2.85vw,12px)}
+#nav .plus{width:44px}
+.overview+section{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes recordWin{from{box-shadow:0 0 0 2px var(--accent)}to{box-shadow:0 0 0 14px transparent}}
+ .receipt.recordWin{animation:recordWin .85s ease-out}
+}
 .card.bedtime{background:linear-gradient(128deg,#282c56,#352143 68%,#6c394c)}
 @media(max-width:359px){.dial{padding:15px 12px}.dial>svg{width:25px}.monitors .panel{padding:11px 9px}}
 @media(prefers-reduced-motion:no-preference){
@@ -473,3 +482,6 @@ body[data-screen=Programme] .pair strong,.sharedUpdates .pair strong{max-width:6
 .sharedUpdates .pair{gap:10px;line-height:1.4}
 .historyBars button{min-width:0}
 .periods button:focus-visible,.historyBars button:focus-visible{outline-offset:-2px}
+.workStatus{display:block;color:#d1c3ff;font-size:13px;line-height:1.5;margin:8px 0 14px}
+#workNotice:not(:empty){padding:4px 14px;margin:12px 0;background:linear-gradient(112deg,#3b325d,#23243b);border-radius:18px}
+#workNotice .pill{margin:8px 0}

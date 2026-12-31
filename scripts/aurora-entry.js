@@ -22,6 +22,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
 import {Vector3} from 'three/src/math/Vector3.js';
+import {Quaternion} from 'three/src/math/Quaternion.js';
 import {Euler} from 'three/src/math/Euler.js';
 import {gsap} from 'gsap';
 
@@ -43,10 +44,11 @@ function sphere(host){
    const r=175+t*33+18*Math.sin(3*a+t*4)+8*Math.cos(5*a-t*6);
    return new Vector3(r*Math.cos(a),r*Math.sin(a),43*Math.sin(2*a+t*5));
  }));
- const point=new Vector3(),rotation=new Euler(),tilt={x:0,y:0};
+ const point=new Vector3(),orientation=new Quaternion(),rotation=new Euler(),tilt={x:0,y:0};
  let active=false,frame,last=0;
  function paint(time){
    rotation.set(.19*Math.sin(time*.00047)+tilt.x,.21*Math.cos(time*.00042)+tilt.y,.25*Math.sin(time*.00027));
+   orientation.setFromEuler(rotation);
    ctx.clearRect(-260,-260,520,520);
    ctx.strokeStyle=rim;
    ctx.lineWidth=1.65;
@@ -54,7 +56,7 @@ function sphere(host){
      ctx.globalAlpha=.23+.35*j/34;
      ctx.beginPath();
      for(const v of curve){
-       point.copy(v).applyEuler(rotation);
+       point.copy(v).applyQuaternion(orientation);
        const scale=1050/(1050-point.z);
        ctx.lineTo(point.x*scale,point.y*scale);
      }
@@ -68,7 +70,7 @@ function sphere(host){
  function sync(){
    cancelAnimationFrame(frame);
    if(reduced.matches)paint(0);
-   else if(active&&!document.hidden)frame=requestAnimationFrame(tick);
+   else if(active&&!document.hidden&&!document.querySelector('dialog[open]'))frame=requestAnimationFrame(tick);
  }
  function move(e){
    if(reduced.matches)return;
@@ -80,11 +82,13 @@ function sphere(host){
  host.prepend(canvas);
  const observer=new IntersectionObserver(([entry])=>{active=entry.isIntersecting;sync()});
  observer.observe(host);
+ const dialogs=new MutationObserver(sync);
+ document.querySelectorAll('dialog').forEach(d=>dialogs.observe(d,{attributes:true,attributeFilter:['open']}));
  host.addEventListener('pointermove',move);
  host.addEventListener('pointerleave',reset);
  document.addEventListener('visibilitychange',sync);
  reduced.addEventListener('change',sync);
- return ()=>{observer.disconnect();cancelAnimationFrame(frame);gsap.killTweensOf(tilt);document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync)};
+ return ()=>{dialogs.disconnect();observer.disconnect();cancelAnimationFrame(frame);gsap.killTweensOf(tilt);document.removeEventListener('visibilitychange',sync);reduced.removeEventListener('change',sync)};
 }
 window.tempoAurora=(page)=>{
  cleanup();cleanup=()=>{};

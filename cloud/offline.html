@@ -6,4 +6,20 @@
 <body class="signin"><main><div class="wordmark">TEMPO</div>
 <img class="mark" src="/tempo-180.png" alt="">
 <h1>Waiting for a signal</h1><p>Reconnect to check your session and refresh your private log.</p>
-<p><a href="/">Try again</a></p></main></body></html>
+<style>
+.signin main{margin:auto;max-width:440px}#quick label{display:block;text-align:left;margin:12px 0;color:#ccc4eb}
+#quick input,#quick select{display:block;width:100%;padding:10px;min-height:44px;box-sizing:border-box;border:1px solid #ffffff30;border-radius:12px;background:#171927;color:white;font-size:16px}
+#quick fieldset{min-width:0;border:0;border-bottom:1px solid #ffffff28;padding:0 0 12px;display:grid;grid-template-columns:1fr 1fr;gap:6px}#quick fieldset label:first-child{grid-column:1/-1}
+#quick button{margin:12px 0;padding:12px;color:#201832;background:#d8cdff;border:0;border-radius:22px;width:100%}
+</style>
+<form id="quick" hidden autocomplete="off">
+<h2>New offline workout</h2>
+<p>This draft belongs to the last member signed in on this tab. Only use it on your own device.</p>
+<label>Activity<select name="type"><option>Strength</option><option>Running</option><option>Cycling</option><option>Walking</option><option>Swimming</option><option>Other cardio</option></select></label>
+<label>Start<input name="time" type="time"></label>
+<label>Minutes<input name="mins" type="number" min="1" max="1440"></label>
+<label>Effort (1–10)<input name="effort" type="number" min="1" max="10"></label>
+<section><button type="button" id="addSet">Add a set</button>
+<fieldset><label>Exercise<input name="lift" maxlength="48"></label><label>kg<input name="kg" type="number" step="0.01" min="0"></label><label>Reps<input name="reps" type="number" min="1"></label></fieldset></section>
+<button>Keep draft</button></form><p id="saved" role="status" tabindex="-1"></p>
+<p><a href="/">Try again</a></p></main><script src="/offline-workout.js"></script></body></html>

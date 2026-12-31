@@ -3,6 +3,7 @@
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
  const entry=document.querySelector('#entry');
  const account=document.documentElement.dataset.account;
+ if(!account)try{sessionStorage.removeItem('tempo.work.active');}catch{}
  async function post(path,action,fields={}) {
    const res=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',
      headers:{'Content-Type':'application/json','X-Tempo':'account',...(account?{'X-Tempo-Account':account}:{})},
@@ -61,7 +62,7 @@
  // Do not apply an invitation to someone who already has a session.
  if(location.hash)history.replaceState(null,'',location.pathname);
  const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('tempo.signin'):null;
- if(channel)channel.onmessage=openApp;
+ if(channel)channel.onmessage=()=>{sessionStorage.removeItem("tempo.work.active");openApp();};
  async function manage(action,target) {
    const data=await post('/group',action,{target});
    const memberRows=data.members.map(m=>'<div class="group-member"><span>'+esc(m.name||'Member · '+m.id.slice(0,6))+
@@ -96,6 +97,7 @@
      if(group==='logout'){
        if(!await tempoSync.beforeLogout())return;
        await post('/session','logout');
+       workoutDrafts.detach();
        await tempoVault.forget(account).catch(()=>{});
        channel?.postMessage('logout');
        openApp();return;

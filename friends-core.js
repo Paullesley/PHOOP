@@ -117,7 +117,7 @@ const circles=(()=>{
        const receivedHistory=historyList(s).find(x=>x.from===other&&x.to===id);
        const sentHistory=historyList(s).find(x=>x.from===id&&x.to===other);
        friends.push({...f,received,sent,photo:profile.photo,
-         cheer:e.from===id?e.back:e.forward,cheered:e.from===id?e.forward:e.back,
+         notes:(e.notes||[]).map(n=>({mine:n.from===id,text:n.text,at:n.at})),cheer:e.from===id?e.back:e.forward,cheered:e.from===id?e.forward:e.back,
          challenge:e.challenge,
          ...(auto?{auto:{fields:[...auto.fields],at:auto.at,...(auto.saveHistory?{saveHistory:true}:{})}}:{}),
          ...(receivedHistory?{receivedHistory:{at:receivedHistory.at,days:receivedHistory.days}}:{}),
@@ -186,6 +186,13 @@ const circles=(()=>{
    if(peer(s,target)?.pending)fail('Wait for this member to choose a display name.');
    if(req.action==='accept'&&edge.to===id&&!edge.accepted){edge.accepted=true;return;}
    if(edge.accepted){
+     if(req.action==='note'){
+       const text=typeof req.text==='string'?req.text.trim():'';
+       if(!text||text.length>160||/[<>\x00-\x1f]/.test(text))fail('Write a short message without brackets.');
+       edge.notes=[...(edge.notes||[]),{text,from:id,at:now}].slice(-8);
+       return;
+     }
+     if(req.action==='clearNotes'){edge.notes=(edge.notes||[]).filter(n=>n.from!==id);return;}
      if(req.action==='cheer'){
        const key=edge.from===id?'forward':'back';
        if(edge[key])delete edge[key];else edge[key]=now;

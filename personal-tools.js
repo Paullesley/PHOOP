@@ -118,10 +118,10 @@ function programme(r){
   body='<h2>'+esc(plan.name)+'</h2><p>'+esc(plan.focus)+' · '+plan.limit+' min budget · Based on '+shortDate(plan.date)+'</p>'+
    [...list].map(([k,n])=>item(esc(k),n+'×')).join('')+
    (plan.held.length?'<p>Held back for low estimated muscle recovery: '+plan.held.map(esc).join(', ')+'.</p>':'')+
-   '<p>Draft based on earlier working weights. Unmapped muscles have no recovery check. Review the weights, warm-up and actual time before logging.</p>'+
+   programmeIdeas(plan,r)+'<p>Draft based on earlier working weights. Unmapped muscles have no recovery check. Review the weights, warm-up and actual time before logging.</p>'+
    (r.d!==day(Date.now())?'<p>Historical preview. Select today to start a workout.</p>':plan.sets.length?button('Review in workout log','data-pilot="draft"','primary'):'<p>No eligible working sets.</p>');
  }
- return section('Training week',overview)+section('Suggested session · Beta',body)+section('Four-session trends',
+ return section('Training week',overview)+section('Suggested session · Beta',body)+gymTools(r)+section('Four-session trends',
  '<p>Best working weight at the same reps across the last four logged dates in 90 days. Deloads excluded. A flat trend is a possible plateau.</p>'+
  (trends.map(t=>item(esc(t.key),t.flat?'Flat · '+t.recent[0]+' kg':(t.delta>0?'+':'')+num(t.delta)+' kg')+'<p>'+t.recent.map(num).join(' → ')+' kg</p>').join('')||'<p>Repeat the same lift and reps on four dates to compare.</p>'));
 }
@@ -169,7 +169,7 @@ function foodTools(m){
 }
 function fillServing(m){
  const f=el('meal');
- for(const key of ['food','kcal','protein','water','barcode'])f.elements[key].value=m[key]??'';
+ for(const key of ['food','kcal','protein','water','barcode','carbs','fat'])f.elements[key].value=m[key]??'';
  el('foodResult').textContent='Serving loaded. Check the portion before saving.';
 }
 function lookupFood(){

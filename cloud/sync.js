@@ -264,6 +264,7 @@ globalThis.tempoSync=(()=>{
    }
    const ok=await serialize(async()=>{
      if(op==='localClear'){
+       workoutDrafts.clear();
        remember({mode:'paused'});localStorage.removeItem(logKey);
        personal=blank();pendingFile=null;conflict=null;status('Paused');sheet.close();
        setData(personalView());return;

@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ASSETS = {"/" + name: name for name in (
     "friends-core.js", "friends.js", "aurora.js", "friends.css",
     "muscles.js", "muscle-ui.js", "muscles.css",
-    "index.html", "mobile.css", "style.css", "data.js", "model.js", "recovery.js", "app.js", "personal-tools.js", "mobile.js", "README.md"
+    "index.html", "mobile.css", "style.css", "data.js", "model.js", "recovery.js", "app.js", "personal-tools.js", "training-tools.js", "daily-tools.js", "workout-drafts.js", "mobile.js", "README.md"
 )}
 ASSETS["/"] = "index.html"
 MIME = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".md": "text/plain"}

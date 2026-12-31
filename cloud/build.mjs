@@ -15,7 +15,7 @@ const files = {};
 for (const file of [
   'index.html','style.css','mobile.css','muscles.css','friends.css',
   'data.js','model.js','recovery.js','app.js','muscles.js','muscle-ui.js',
-  'friends-core.js','friends.js','aurora.js','personal-tools.js','mobile.js'
+  'friends-core.js','friends.js','aurora.js','personal-tools.js','training-tools.js','daily-tools.js','workout-drafts.js','mobile.js'
 ]) {
   files['/'+file] = readFileSync(new URL('../'+file,import.meta.url),'utf8');
 }
@@ -29,7 +29,7 @@ files['/index.html'] = files['/index.html']
 <p>You can also log workouts, meals and check-ins without a tracker.</p>
 <button id="personal">Use personal log only</button>
 <p>Already have a Tempo snapshot? Import it here. To keep a copy across devices, go to More → Account sync.</p>`);
-for(const file of ['tempo.webmanifest','offline.html','sw.js'])
+for(const file of ['tempo.webmanifest','offline.html','offline-workout.js','sw.js'])
   files['/'+file]=readFileSync(new URL(file,import.meta.url),'utf8');
 for(const size of [180,192,512]){
   const path='/tempo-'+size+'.png';

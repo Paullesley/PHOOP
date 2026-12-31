@@ -289,6 +289,7 @@ document.addEventListener('submit',e=>{
  if(!form.dataset.social)return;
  e.preventDefault();
  const values=new FormData(form);
+ if(form.dataset.social==='note'){friendsRequest('note',Object.fromEntries(values));return;}
  if(form.dataset.social==='challenge'){
    friendsRequest('challenge',{...Object.fromEntries(values),goal:Number(values.get('goal'))});return;
  }
@@ -311,6 +312,10 @@ document.addEventListener('click',async e=>{
  if(a==='metric'){friendMetric=id;render();return;}
  if(a==='range'){friendRange=id;render();return;}
  if(a==='circleTab'){circleTab=id;render();return;}
+ if(a==='clearNotes'){await friendsRequest(a,{target:id});return;}
+ if(a==='note'){
+  show('Send a note',socialForm('note','<input type="hidden" name="target" value="'+esc(id)+'">'+field('text','Message or reaction','','maxlength="160" required placeholder="👏 Great workout!"')+'<p>Only you and this friend see the last eight notes. Stored separately on the server until replaced, removed or disconnected.</p><button class="primary">Send note</button>'));return;
+ }
  if(a==='rank'){rankBy=id;render();return;}
  if(a==='joinChallenge'){await friendsRequest(a,{target:id,start:day(Date.now())});return;}
  if(a==='propose'){
@@ -511,14 +516,14 @@ function friendOverview(f){
  ${n?'<div class="earned">'+badge(n)+awardNames[awardLevels.filter(x=>x<=n).length-1]+'</div>':''}
  ${recent.map(d=>item(shortDate(d.date),d.sessions+' session'+(d.sessions===1?'':'s')+(finite(d.volume)?' · '+num(d.volume)+' kg':''))).join('')}
  ${bests?'<details><summary>Best days in shared history</summary>'+bests+'</details>':''}
- </section>${challengePanel(f)}`;
+ </section>${friendNotes(f)}${challengePanel(f)}`;
 }
 function league(friends){
  const rows=[{name:'You',days:summariesForSharing()},...friends.map(f=>({name:f.name,days:thisWeek(circleRows(f))}))].map(x=>({...x,value:scoreFor(x.days,rankBy)})).filter(x=>x.value!=null).sort((a,b)=>b.value-a.value);
- const goal={sessions:3,minutes:150,steps:50000}[rankBy];
+ const goal=book.circleGoals?.[rankBy]||{sessions:3,minutes:150,steps:50000}[rankBy];
  const total=rows.reduce((n,r)=>n+r.value,0),target=goal*rows.length;
- const team=rows.length>1?`<section class="card"><h2>Circle goal · 7 days</h2><p>${num(total)} / ${num(target)} ${contestLabels[rankBy].toLowerCase()} · ${total>=target?'Goal reached':num(target-total)+' to go'}</p><progress style="width:100%" aria-label="Circle goal" value="${Math.min(total,target)}" max="${target}"></progress><p>${rows.length} visible participants × ${num(goal)}. Calculated for your view only.</p></section>`:'';
- return team+`<section class="card standings"><h2>Last 7 days</h2><div class="fchips">${Object.keys(contestLabels).map(k=>socialButton(contestLabels[k],'rank',k,k===rankBy?'active':'')).join('')}</div>
+ const team=rows.length>1?`<section class="card"><h2>Circle goal · 7 days</h2><p>${num(total)} / ${num(target)} ${contestLabels[rankBy].toLowerCase()} · ${total>=target?'Goal reached':num(target-total)+' to go'}</p><progress style="width:100%" aria-label="Circle goal" value="${Math.min(total,target)}" max="${target}"></progress><p>${rows.length} visible participants × ${num(goal)}. Calculated for your view only.</p><details><summary>Edit team target</summary><form id="circleGoal">${qty('goal',contestLabels[rankBy]+' per person',goal,{sessions:7,minutes:3000,steps:350000}[rankBy],1)}${submit('Save target')}</form></details></section>`:'';
+ return team+monthBoard(friends)+`<section class="card standings"><h2>Last 7 days</h2><div class="fchips">${Object.keys(contestLabels).map(k=>socialButton(contestLabels[k],'rank',k,k===rankBy?'active':'')).join('')}</div>
  ${rows.map(r=>`<div class="ranking"><small>${rows.findIndex(x=>x.value===r.value)+1}</small><b>${esc(r.name)}</b><strong>${num(r.value)}</strong></div>`).join('')||'<p>No shared results yet.</p>'}
  <small>Only available days count. Friends may see different results.</small></section><h2 class="circle-title">Challenges</h2>
  ${friends.map(challengePanel).join('')||'<p>Add a friend to start a challenge.</p>'}`;
