@@ -41,6 +41,9 @@ async function mockGoogle(url,opts){
    if(!uri.pathname.endsWith(':reconcile')||!uri.searchParams.get('filter').includes('sleep.interval.end_time'))return json({},400);
    return json({dataPoints:[]});
  }
+ if(uri.pathname.includes('/heart-rate/')){
+   return json({dataPoints:[{heartRate:{beatsPerMinute:81,sampleTime:{physicalTime:new Date(Date.now()-3000).toISOString()}}}]});
+ }
  if(uri.pathname.includes('/steps/')){
    const second=uri.searchParams.get('pageToken');
    return json({dataPoints:[{steps:{count:second?34:1200,interval:{startTime:new Date(Date.now()-(second?0:60000)).toISOString()}}}],

@@ -6,6 +6,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  page.setDefaultTimeout(4000);
  await page.clock.setFixedTime(new Date(2026,11,28,8));
  await page.goto(require('node:url').pathToFileURL(require('node:path').resolve('index.html')).href);
+ const detection=await page.evaluate(()=>{
+   const d=todayRow().d,t=Date.parse(d+'T06:00'),row={d,[RHR]:60};
+   const pts=Array.from({length:8},(_,i)=>({d,t:t+i*minute,v:110}));
+   const hits=(r,log=blank(),points=pts)=>detectSessions(points,r,log,Date.now()).length;
+   return [hits(row),hits({...row,[RHR]:90}),hits({...row,exercise:[{t,end:t+8*minute}]}),
+    hits(row,{days:{[d]:{workouts:[{time:'06:00',mins:8}]}}}),hits(row,blank(),pts.filter((_,i)=>i!==3)),
+    hits(row,{days:{[d]:{ignoredEfforts:[t]}}})];
+ });
+ assert.deepEqual(detection,[1,0,0,0,0,0]);
  const out=await page.evaluate(()=>{
   const today='2026-12-28';
   function history(lift,kg,kcal){

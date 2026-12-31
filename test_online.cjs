@@ -275,6 +275,12 @@ async function run(root,key) {
    });
    assert.equal(await host.evaluate(()=>data.streams.steps.pts.reduce((n,x)=>n+x.v,0)),1234);
    assert.match(await host.locator('#fitHome').textContent(),/Last sync/);
+   await host.click('.metric-heart');
+   await host.click('[data-probe]');
+   await host.waitForFunction(()=>document.querySelector('#pulseStats')?.textContent.includes('1 / 1'));
+   assert.match(await host.innerText('#pulseStats'),/81 bpm/);
+   await host.click('[data-probe]');
+   await host.click('[data-dismiss]');
    assert.match(await host.locator('.baseline').textContent(),/0 \/ 14/);
    if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/fit-home.png'});
    await host.evaluate(()=>{writeDay({workouts:[]});render();});

@@ -1,4 +1,172 @@
 'use strict';
+const metricKeys=['heart','energy','steps'];
+function metricOrder(){
+ return [...new Set([...(book.widgetOrder||[]),...metricKeys])].filter(k=>metricKeys.includes(k));
+}
+function metricVisible(k){return !(book.hiddenPanels?.[k]??(k==='steps'))}
+const latestProbe=new WeakMap();
+const pulseAge=t=>{const sec=Math.max(0,Math.floor((Date.now()-t)/1000));return sec<60?sec+'s':sec<3600?Math.floor(sec/60)+'m':Math.floor(sec/3600)+'h'};
+function lastPulse(r){
+ const p=data.streams[HR]?.pts?.findLast(p=>p.d===r.d&&p.t<=Date.now()&&finite(p.v)&&p.v>0);
+ const probe=latestProbe.get(data);
+ return probe?.d===r.d&&(!p||probe.t>p.t)?probe:p;
+}
+function zoneFor(r,p){
+ const zones=data.streams['daily-heart-rate-zones']?.pts.find(x=>x.d===r.d)?.zones;
+ const z=zones?.find(z=>z&&p&&p.v>=Number(z.minBeatsPerMinute)&&p.v<=Number(z.maxBeatsPerMinute));
+ return ['LIGHT','MODERATE','VIGOROUS','PEAK'].includes(z?.heartRateZoneType)?z.heartRateZoneType:'';
+}
+let workoutStart=0;
+function todayWidgets(r){
+ const last=lastPulse(r),zone=zoneFor(r,last),today=r.d===day(Date.now());
+ const active=today&&(workoutStart||r.exercise?.find(w=>w.t<=Date.now()&&w.end>Date.now())?.t);
+ const values={
+  heart:[last?.v,'bpm',last?(today?pulseAge(last.t)+' ago':clock(last.t)):'No reading','data-diagnostics','Recovery'],
+  energy:[r.activeKcal,'kcal',r.energyConflict?'Overlap':'Active','data-tab="Nutrition"','Strain'],
+  steps:[r.steps,'','Steps','data-tab="Health"','Walking']
+ };
+ const order=active?['heart','timer']:book.minimal?['heart','energy']:metricOrder().filter(metricVisible);
+ const tiles=order.map(k=>{
+  if(k==='timer')return button('<strong data-elapsed="'+active+'">'+elapsed(active)+'</strong><small>Workout</small>','data-diagnostics','metricTile');
+  const [value,unit,hint,route,symbol]=values[k];
+  return button('<strong>'+icon(symbol,16)+(finite(value)?num(value):'—')+' <small>'+unit+'</small></strong><small '+(k==='heart'&&last&&today?'data-age="'+last.t+'"':'')+'>'+hint+'</small>',route+' aria-label="'+homePanels[k]+' '+(value??'Unavailable')+' '+unit+' '+hint+'" data-zone="'+(k==='heart'?zone:'')+'"','metricTile metric-'+k);
+ });
+ if(!tiles.length)return '';
+ const details=(order.includes('heart')?item('Heart rate',last?last.v+' bpm · '+clock(last.t):'No reading')+
+  item('Personal zone',zone||'Unavailable'):'')+
+  (order.includes('energy')?item('Active calories',finite(r.activeKcal)?num(r.activeKcal)+' kcal':'Unavailable'):'')+
+  (order.includes('steps')?item('Steps',finite(r.steps)?num(r.steps):'Unavailable'):'');
+ return '<div class="metricRow"><div class="metricBar">'+tiles.join('')+
+  button(icon('down',17),'data-expand-metrics aria-expanded="false" aria-controls="metricDetails" aria-label="Reading details"','metricChevron')+
+  '</div><div id="metricDetails" hidden>'+details+
+  '<div class="flex">'+button('Diagnostics','data-diagnostics','pill')+button('Customise','data-layout','pill')+'</div></div></div>';
+}
+function elapsed(t){
+ const sec=Math.max(0,Math.floor((Date.now()-t)/1000));
+ return Math.floor(sec/60)+':'+pad(sec%60);
+}
+function pulseDiagnostics(){
+ const source=data,r=todayRow(),today=r.d===day(Date.now());
+ const allowed=today&&!!globalThis.tempoFit?.samplePulse&&source.fitbit&&!source.historical&&!source.sample;
+ show('Live data diagnostics',sampleNote()+'<div id="pulseStats"></div><p id="pulseNote" role="status"></p>'+
+ (allowed?button('Start 5-minute test','data-probe','primary')+'<p>Checks Google Health every 10 seconds while visible. Close to stop. Reading age includes sync delays.</p>':'<p>Open today with Fitbit connected and synced for a timing test.</p>')+
+ (today?button(workoutStart?'Stop workout timer':'Start workout timer','data-timer-toggle','pill')+'<p>Timer only. No workout is logged.</p>':'')+
+ link('Heart rate history','Health','data-tab="Health"'));
+ const stats=el('pulseStats'),note=el('pulseNote'),btn=sheet.querySelector('[data-probe]');
+ let running=false,count=0,added=0,received=0,ms=0,next=0,began=0,busy=false,best=null;
+ let watermark=lastPulse(r)?.t||0;
+ const valid=()=>stats.isConnected&&sheet.open&&source===data&&!document.hidden;
+ function stop(msg){running=false;if(btn)btn.disabled=true;note.textContent=msg;}
+ function paint(){
+  const p=lastPulse(r);
+  stats.innerHTML=item('Latest pulse',p?p.v+' bpm':'—')+item('Personal zone',zoneFor(r,p)||'—')+
+   item('Reading time',p?clock(p.t)+':'+pad(new Date(p.t).getSeconds()):'—')+
+   item('Reading age',p?Math.floor((Date.now()-p.t)/1000)+' s':'—')+
+   item('Last response',received?pulseAge(received)+' ago · '+ms+' ms':'—')+
+   item('Checks / new samples',count+' / '+added)+item('Freshest at receipt',best===null?'—':best+' s');
+ }
+ async function poll(){
+  busy=true;const sent=Date.now();next=sent+10000;
+  try{
+   const pts=await tempoFit.samplePulse();
+   if(!running||!valid())return;
+   received=Date.now();ms=received-sent;count++;
+   const seen=new Set();
+   for(const p of pts){
+    if(!finite(p.v)||p.v<=0||p.t>received||p.d!==r.d)continue;
+    if(p.t>watermark)seen.add(p.t);
+    if(p.t>=watermark){latestProbe.set(source,p);watermark=p.t;}
+   }
+   added+=seen.size;
+   const p=lastPulse(r);
+   if(p)best=Math.min(best??Infinity,Math.floor((received-p.t)/1000));
+   note.textContent=seen.size?'New readings received.':count===1?'Baseline checked.':'No newer reading yet.';
+   if(tab==='Home')document.querySelector('.metricRow')?.replaceWith(makeStrip(r));
+   paint();
+  }catch(e){stop(e.status===429?'Rate limited. Try later.':'Test stopped. Check your connection and refresh Fitbit.');}
+  finally{busy=false;}
+ }
+ function makeStrip(row){const t=document.createElement('template');t.innerHTML=todayWidgets(row);return t.content;}
+ if(btn)btn.onclick=()=>{if(running)return stop('Test stopped.');running=true;began=Date.now();btn.textContent='Stop test';poll();};
+ const timer=sheet.querySelector('[data-timer-toggle]');
+ if(timer)timer.onclick=()=>{workoutStart=workoutStart?0:Date.now();sheet.close();go('Home',true);};
+ paint();
+ const tick=setInterval(()=>{
+  if(!valid()){stop('Test stopped. Reopen to restart.');clearInterval(tick);return;}
+  if(running){
+   if(Date.now()-began>=300000||count>=30)stop('Test complete.');
+   else if(!busy&&Date.now()>=next)poll();
+  }
+  paint();
+ },1000);
+}
+setInterval(()=>{
+ if(document.hidden)return;
+ document.querySelectorAll('[data-age]').forEach(n=>n.textContent=pulseAge(+n.dataset.age)+' ago');
+ document.querySelectorAll('[data-elapsed]').forEach(n=>n.textContent=elapsed(+n.dataset.elapsed));
+},1000);
+addEventListener('scroll',()=>document.body.classList.toggle('compactTop',scrollY>60),{passive:true});
+let hold,suppressTap=false;
+document.addEventListener('pointerdown',e=>{
+ clearTimeout(hold);suppressTap=false;
+ if(e.target.closest('.metricRow,.summary-link,.dial,.dayBrief,.monitors')&&tab==='Home'&&e.button===0)
+  hold=setTimeout(()=>{suppressTap=true;tactile(15);openLayout();},600);
+});
+for(const event of ['pointerup','pointercancel','pointermove'])document.addEventListener(event,()=>clearTimeout(hold));
+document.addEventListener('click',e=>{if(suppressTap&&e.isTrusted&&!e.target.closest('dialog')){suppressTap=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+function openLayout(){
+ const panels=Object.keys(homePanels).filter(k=>!metricKeys.includes(k));
+ show('Customise home',sampleNote()+'<form id="dashboardPrefs">'+widgetEditor()+panels.map(k=>
+  '<label class="habit">'+homePanels[k]+'<input type="checkbox" name="'+k+'" '+(book.hiddenPanels?.[k]?'':'checked')+'></label>').join('')+submit('Save layout')+'</form>');
+}
+function widgetEditor(){
+ return '<label class="habit">Minimal mode<input type="checkbox" name="minimal" '+(book.minimal?'checked':'')+'></label><p>Show only heart rate, active calories and the three scores.</p><h3>Quick readings</h3><p>Choose what to show. Move a reading to first place to change the order.</p>'+metricOrder().map(k=>
+  '<div class="flex" data-widget="'+k+'"><label class="habit">'+homePanels[k]+'<input type="checkbox" name="'+k+'" '+(metricVisible(k)?'checked':'')+'></label>'+
+  button('Move first','data-first="'+k+'" aria-label="Move '+homePanels[k]+' first"','pill')+'</div>').join('')+'<h3>Daily sections</h3>';
+}
+function sessionSuggestions(r){
+ if(data.sample||data.manual)return '';
+ const sessions=detectSessions(data.streams[HR]?.pts||[],r,book,Date.now());
+ return sessions.map(s=>section(s.strength?'Possible strength session':'Possible workout',
+  '<strong>'+clock(s.t)+' – '+clock(s.end)+' · '+s.mins+' min</strong><p>Tempo estimate · '+s.high+' minutes at least 25 bpm above your estimated baseline of '+s.floor+' bpm. '+s.similar+' similar workouts by time and duration. Other activity can look similar.</p>'+
+  button('Review','data-effort-review="'+s.t+'"','pill')+button('Dismiss','data-ignore-effort="'+s.t+'"','pill'))).join('');
+}
+function closeReadings(){
+ const toggle=document.querySelector('.metricChevron[aria-expanded=true]');
+ if(!toggle)return;
+ toggle.setAttribute('aria-expanded','false');
+ el('metricDetails').hidden=true;
+ return toggle;
+}
+document.addEventListener('click',e=>{
+ if(!e.target.closest('.metricChevron'))closeReadings();
+},true);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!document.querySelector('dialog[open]'))closeReadings()?.focus();
+});
+function widgetAction(a,b){
+ if(a.layout!==undefined){openLayout();return true;}
+ if(a.expandMetrics!==undefined){
+  const panel=el('metricDetails');
+  panel.hidden=!panel.hidden;
+  b.setAttribute('aria-expanded',String(!panel.hidden));
+  tactile();return true;
+ }
+ if(a.first){
+  const row=b.closest('[data-widget]');
+  row.parentElement.querySelector('[data-widget]').before(row);b.focus();return true;
+ }
+ if(!a.effortReview&&!a.ignoreEffort)return false;
+ const s=detectSessions(data.streams[HR]?.pts||[],todayRow(),book,Date.now()).find(x=>x.t===Number(a.effortReview||a.ignoreEffort));
+ if(!s){render();return true;}
+ if(a.ignoreEffort){
+  writeDay({ignoredEfforts:[...(current().ignoredEfforts||[]),s.t]});render();
+ }else{
+  workout('new',{type:s.strength?'Strength':'Other cardio',time:clock(s.t),mins:s.mins,effort:'',sets:[]});
+  el('workout').querySelector('.sport-head').insertAdjacentHTML('beforebegin','<p>Tempo estimate · Check activity, time and effort before saving.</p>'+pulsePanel({...s,label:s.strength?'Strength':'Workout'}));
+ }
+ return true;
+}
 function recipeTools(){
  const foods=foodLibrary(book);
  if(!foods.length)return '';

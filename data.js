@@ -83,6 +83,7 @@ function parseSnapshot(file){
       dates.add(d);
       const p={t,d,v:def[2]&&x[def[2]]!=null?Number(x[def[2]]):NaN};
       if(id==='active-energy-burned')p.end=Date.parse(x.interval?.endTime??x.endTime);
+      if(id==='daily-heart-rate-zones'&&Array.isArray(x.heartRateZones))p.zones=x.heartRateZones;
       if(id==='exercise'){
         p.end=Date.parse(x.interval?.endTime);
         if(x.interval)p.metrics=workoutMetrics(x);

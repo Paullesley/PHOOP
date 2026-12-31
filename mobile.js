@@ -87,7 +87,7 @@ function baselineProgress(a,compact=false){
    <small>${detail}</small>`;
  return compact?button(content,'data-tab="Recovery"','card baseline'):`<div class="baseline">${content}</div>`;
 }
-const homePanels={brief:'Morning briefing',vitals:'Vitals and stress',activity:'Activity feed',bedtime:'Bedtime'};
+const homePanels={heart:'Heart rate',energy:'Active calories',steps:'Steps',recovery:'Recovery',scores:'Sleep and strain',detector:'Possible workouts',brief:'Morning briefing',vitals:'Vitals and stress',activity:'Activity feed',bedtime:'Bedtime'};
 let reportDays=7,chartMeasure='load';
 function dailyBrief(r,full=false){
  const estimate=recovery(r),locked=current().trial?.pair?.score;
@@ -166,15 +166,17 @@ function home(r){
  const status=needsRating(r)?'Morning check-in':rec==null?'Recovery pending':rec>=67?'High recovery':rec>=34?'Moderate recovery':'Low recovery';
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
- return `<button class="summary-link" data-tab="Recovery">${orbitArt}
+ return `${todayWidgets(r)}${hide.recovery&&!book.minimal?'':`<button class="summary-link" data-tab="Recovery">${orbitArt}
  <span>${icon('Recovery',18)} Recovery ${arrow}</span><b>${rec??'—'}</b>
- <strong>${status}</strong><small>Estimated readiness to train · ${data.sample?'Sample':'Beta'}</small></button>
+ <strong>${status}</strong><small>Estimated readiness to train · ${data.sample?'Sample':'Beta'}</small></button>`}
+ ${hide.scores&&!book.minimal?'':`<div class="dials">${dial('Sleep',quality.score,'#c5b4ff',finite(quality.score)?'Tempo estimate':!sleepFeatures(r)?'Tracker sleep needed':quality.count+' of 14 nights')}${dial('Strain',load.score,'#ffad80','Time and effort · 0–21')}</div>`}
+ ${book.minimal?'':`
  ${hide.brief?'':dailyBrief(r)}
  <div id="workNotice">${workoutDrafts.banner()}</div>
  ${hide.activity?'':`<div class="subhead"><h2>${r.d===day(Date.now())?'Today’s activity':shortDate(r.d)+' activity'}</h2>${button(icon('add',16)+' Workout','data-work="new"','pill')}</div>
  <section class="card feed">${feed||(!r.sleep?link('Log sleep','Sleep','data-open="manualSleep"'):'<p>No workouts logged yet.</p>')}</section>`}
  ${reviewQueue(r)}
- <div class="dials">${dial('Sleep',quality.score,'#c5b4ff',finite(quality.score)?'Tempo estimate':!sleepFeatures(r)?'Tracker sleep needed':quality.count+' of 14 nights')}${dial('Strain',load.score,'#ffad80','Time and effort · 0–21')}</div>
+ ${hide.detector?'':sessionSuggestions(r)}
  ${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
  ${building?baselineProgress(estimate,true):''}
  <div id="personalNotice">${personalNotice(r)}</div>
@@ -186,7 +188,7 @@ function home(r){
  ${hide.bedtime?'':`<button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
  <div class="times"><div>${icon('Sleep',19)}<b>${plan(sleepPlan(r.d,rows,book).target)}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>`}
  <section class="card">${link("Energy & nutrition","fork",'data-tab="Nutrition"',finite(r.activeKcal)?num(r.activeKcal)+' active kcal':'')}${link("Reports","chart",'data-tab="Reports"')}${link("Customise home","Home","data-customise")}</section>
-`;
+`}`;
 }
 function health(r){
  const prior=recent(r.d,8).slice(0,-1);
@@ -415,7 +417,7 @@ function more(){
 function dataView(r){
  const connect=tempoAccount?`<button class="primary connect-entry" data-fit="open">${icon('Health')} ${data.fitbit?'Manage Fitbit':'Connect Fitbit'} ${arrow}</button>`:
    '<p class="local-info">Fitbit connects in the signed-in app. This preview uses sample data or your local log.</p>';
- return connect+link('Switch data','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+
+ return connect+link('Live data diagnostics','Recovery','data-diagnostics')+link('Switch data','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+
    coveragePage(r)+'<details class="advanced"><summary>Advanced</summary><p>Open a saved Tempo file or check individual readings.</p>'+
    button('Import snapshot','data-snapshot','pill')+lab()+'</details>';
 }
@@ -754,6 +756,8 @@ document.addEventListener('submit',e=>{
   save();sheet.close();render();return;
  }
  if(f.id==='dashboardPrefs'){
+  book.minimal=v.has('minimal');
+  book.widgetOrder=[...f.querySelectorAll('[data-widget]')].map(n=>n.dataset.widget);
   book.hiddenPanels=Object.fromEntries(Object.keys(homePanels).map(k=>[k,!v.has(k)]));
   save();sheet.close();go('Home');return;
  }
@@ -810,10 +814,9 @@ document.addEventListener('click',e=>{
  if(gymAction(a))return;
  if(a.hideReceipt!==undefined){b.closest('.receipt').remove();return;}
  if(a.pilot){pilotAction(a.pilot);return;}
- if(a.customise!==undefined){
-  show('Customise home',sampleNote()+'<form id="dashboardPrefs">'+Object.entries(homePanels).map(([k,name])=>
-   `<label class="habit">${name}<input type="checkbox" name="${k}" ${book.hiddenPanels?.[k]?'':'checked'}></label>`).join('')+submit('Save layout')+'</form>');return;
- }
+ if(widgetAction(a,b))return;
+ if(a.diagnostics!==undefined){pulseDiagnostics();return;}
+ if(a.customise!==undefined){openLayout();return;}
  if(a.dayrest!==undefined){writeDay({restMode:!current().restMode});render();return;}
  if(a.inspect!==undefined){b.closest('.performance').querySelector('output').textContent=b.getAttribute('aria-label');return;}
  if(a.period||a.measure){

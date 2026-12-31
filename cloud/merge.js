@@ -68,7 +68,9 @@ function exportedBook(text) {
   check(object(p)&&str(p.nickname)&&p.nickname.length<=32&&['Consistency','Strength','Muscle growth'].includes(p.focus));
   check(Number.isInteger(p.days)&&p.days>=1&&p.days<=7&&Number.isInteger(p.limit)&&p.limit>=15&&p.limit<=180&&(p.reminder===''||time(p.reminder)));
  }
- if(log.hiddenPanels!==undefined)check(object(log.hiddenPanels)&&Object.entries(log.hiddenPanels).every(([key,value])=>['brief','vitals','activity','bedtime'].includes(key)&&typeof value==='boolean'));
+ if(log.minimal!==undefined)check(typeof log.minimal==='boolean');
+ if(log.widgetOrder!==undefined)check(Array.isArray(log.widgetOrder)&&log.widgetOrder.length===3&&new Set(log.widgetOrder).size===3&&log.widgetOrder.every(k=>['heart','energy','steps'].includes(k)));
+ if(log.hiddenPanels!==undefined)check(object(log.hiddenPanels)&&Object.entries(log.hiddenPanels).every(([key,value])=>['brief','vitals','activity','bedtime','heart','energy','steps','recovery','scores','detector'].includes(key)&&typeof value==='boolean'));
  if(log.targets!==undefined){
    check(object(log.targets));
    for(const map of Object.values(log.targets))check(object(map)&&[map.primary,map.assist].every(a=>Array.isArray(a)&&a.every(k=>muscleKeys.includes(k))));
@@ -77,6 +79,7 @@ function exportedBook(text) {
    check(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&object(d));
    if(d.energyLog!==undefined)check(object(d.energyLog)&&(d.energyLog.kg==null||n(d.energyLog.kg)&&d.energyLog.kg<=600)&&typeof d.energyLog.complete==='boolean');
    if(d.measurements!==undefined)check(object(d.measurements)&&Object.entries(d.measurements).every(([k,v])=>['waist','hips','chest'].includes(k)&&n(v)&&v<=400));
+   if(d.ignoredEfforts!==undefined)check(Array.isArray(d.ignoredEfforts)&&d.ignoredEfforts.every(n));
    if(d.restMode!==undefined)check(typeof d.restMode==='boolean');
    if(d.sleep!==undefined)check(object(d.sleep)&&time(d.sleep.start)&&time(d.sleep.end)&&n(d.sleep.awake));
    if(d.check!==undefined){

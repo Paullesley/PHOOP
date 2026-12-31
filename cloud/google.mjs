@@ -70,7 +70,9 @@ async function exchange(c,fields){
 export function pointURL(kind,{start,end,cursor}){
  if(!Object.values(groups).some(a=>a.includes(kind)))return null;
  const valid=/^\d{4}-\d\d-\d\dT00:00:00[+-]\d\d:\d\d$/;
- if(!valid.test(start)||!valid.test(end))return null;
+ const recent=kind==='heart-rate'&&[start,end].every(s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s))
+  &&Date.parse(end)-Date.parse(start)<=900000;
+ if(!recent&&(!valid.test(start)||!valid.test(end)))return null;
  const a=Date.parse(start),b=Date.parse(end);
  if(!(b>a&&b-a<=32*86400000)||typeof cursor!=='string'||cursor.length>5000)return null;
  const daily=kind.startsWith('daily-'),exercise=kind==='exercise';

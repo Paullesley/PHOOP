@@ -207,6 +207,46 @@ function predictLift(log,date,sets){
  return {lift:example.lift,kg:example.kg,reps:example.reps,sets:Math.round(median(matches.map(a=>a.length))),count,total,confidence};
 }
 
+// Retrospective candidates only. Use minute medians so sampling density doesn't weight the baseline.
+function detectSessions(points,row,log,now){
+ const bins=new Map(),d=row.d;
+ const sleep=row.sleep;
+ for(const p of points){
+  if(p.d!==d||!finite(p.v)||p.v<=0||p.t>now||sleep&&p.t>=sleep.start&&p.t<sleep.t)continue;
+  const t=Math.floor(p.t/minute)*minute;
+  if(!bins.has(t))bins.set(t,[]);
+  bins.get(t).push(p.v);
+ }
+ const samples=[...bins].map(([t,vs])=>({t,v:median(vs)})).sort((a,b)=>a.t-b.t);
+ const resting=row[RHR];
+ if(samples.length<6||(!finite(resting)&&samples.length<30))return [];
+ const floor=finite(resting)?resting+10:samples.map(p=>p.v).sort((a,b)=>a-b)[Math.floor(samples.length*.25)];
+ const past=Object.keys(log.days).filter(k=>k<d&&Date.parse(d)-Date.parse(k)<=42*86400000)
+  .flatMap(k=>(log.days[k].workouts||[]).map(w=>({...w,t:Date.parse(k+'T'+w.time)})));
+ const occupied=[...(row.exercise||[]),...(log.days[d]?.workouts||[]).map(w=>{
+  const t=Date.parse(d+'T'+w.time);return {t,end:t+w.mins*minute};
+ })];
+ const candidates=[];
+ let group=[];
+ function finish(){
+  if(group.length<5)return;
+  const t=group[0].t,end=group.at(-1).t+minute,mins=(end-t)/minute;
+  if(now-end<3*minute||mins>240||group.length/mins<.55||occupied.some(w=>w.t<end&&w.end>t))return;
+  if((log.days[d]?.ignoredEfforts||[]).some(start=>Math.abs(start-t)<5*minute))return;
+  const hour=ms=>new Date(ms).getHours()*60+new Date(ms).getMinutes();
+  const similar=past.filter(w=>Math.abs(hour(w.t)-hour(t))<=90&&Math.abs(w.mins-mins)<=Math.max(10,mins*.5));
+  const strength=similar.length>=3&&similar.filter(w=>w.type==='Strength').length/similar.length>=.75;
+  candidates.push({t,end,mins,strength,similar:similar.length,floor:Math.round(floor),high:group.length});
+ }
+ let prev;
+ for(const p of samples){
+  if(prev&&p.t-prev>minute||group.length&&p.t-group.at(-1).t>3*minute){finish();group=[];}
+  if(p.v>=floor+25)group.push(p);
+  prev=p.t;
+ }
+ if(group.length&&now-group.at(-1).t>=4*minute)finish();
+ return candidates;
+}
 // A review uses only earlier personal workouts. Never convert pulse peaks to sets.
 function routineFor(log,date,start){
  const split=learnSplit(strengthLog(log,start-1).sessions,start);

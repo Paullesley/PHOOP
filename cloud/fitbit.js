@@ -238,5 +238,12 @@ globalThis.tempoFit=(()=>{
  if(ret==='linked'){pause(false);savePersonalMode();if(data.sample)setData(personalView());}
  else if(ret)note=Object.hasOwn(notice,ret)?notice[ret]:notice.retry;
  check(!!note);
- return {paint,pause,apply,isSyncing:()=>working||!!waiting,isHistory:()=>!!historyDate||!!data?.historical};
+ async function samplePulse(){
+   if(!state?.connected||state.reconnect||paused||data.sample||data.historical||!data.fitbit)throw Error('Connect Fitbit and refresh today first.');
+   const now=Date.now(),run=epoch;
+   const response=await api('page',{kind:HR,start:new Date(now-900000).toISOString(),end:new Date(now).toISOString(),cursor:''});
+   if(epoch!==run||response.nextPageToken)throw Error('Sync changed. Restart the test.');
+   return parseSnapshot({format:'tempo-air-v1',captured:new Date(now).toISOString(),streams:{[HR]:response.dataPoints||[]}}).streams[HR].pts;
+ }
+ return {paint,pause,apply,samplePulse,isSyncing:()=>working||!!waiting,isHistory:()=>!!historyDate||!!data?.historical};
 })();
