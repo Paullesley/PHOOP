@@ -106,6 +106,12 @@ legend{padding:0;font-size:13px}
 .ratings span{display:grid;place-items:center;border-radius:9px;background:#ffffff0a;height:40px;font-size:15px}
 .ratings input:checked+span{background:#c4e3ff;color:#0d151d;font-weight:650}
 .habit{margin:6px 0}
+#probeHead progress{display:block;width:100%;height:9px;accent-color:var(--accent);margin-top:8px}
+#probeControls button{width:100%;min-height:46px;margin:5px 0}
+#sheet #batchReport summary{display:flex;justify-content:space-between;color:var(--accent);font-size:16px;cursor:pointer}
+#batchReport>div{max-height:38dvh;overflow:auto}
+#pulseStats .pair,#batchReport .pair{gap:8px;font-size:14px}
+#pulseStats strong,#batchReport strong{text-align:right}
 .metricRow{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;padding:3px 0;background:#100d1bb0;backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);border-radius:21px;isolation:isolate}
 .metricBar{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center}
 .metricBar .metricTile:first-child{justify-self:start;grid-column:1;grid-row:1}

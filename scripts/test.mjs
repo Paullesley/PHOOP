@@ -11,6 +11,7 @@ for(const test of ['test_matching.cjs','test_recovery.cjs','test_muscles.cjs','t
 run(process.execPath,['test_personal.cjs']);
 run(process.execPath,['test_pilot.cjs']);
 run(process.execPath,['test_drafts.cjs']);
+run(process.execPath,['test_diagnostics.cjs']);
 run(process.execPath,['test_ease.cjs']);
 run(process.execPath,['check.cjs']);
 // npm puts our pinned Wrangler on PATH. The runtime suite runs test_online.cjs.

@@ -224,7 +224,7 @@ globalThis.tempoFit=(()=>{
  });
  sheet.addEventListener('close',apply);modal.addEventListener('close',apply);
  const auto=(reopen=false)=>{
-   if(document.hidden||working)return;
+   if(document.hidden||working||sheet.open&&sheet.querySelector('#probeControls[data-running]'))return;
    if(checkFailed||!state){check();return;}
    if(!paused&&state.connected&&!state.reconnect){
      apply();

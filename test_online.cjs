@@ -276,9 +276,28 @@ async function run(root,key) {
    assert.equal(await host.evaluate(()=>data.streams.steps.pts.reduce((n,x)=>n+x.v,0)),1234);
    assert.match(await host.locator('#fitHome').textContent(),/Last sync/);
    await host.click('.metric-heart');
+   assert.deepEqual(await host.locator('#probeDuration option').allTextContents(),['15 minutes','30 minutes','60 minutes']);
+   await host.selectOption('#probeDuration','30');
    await host.click('[data-probe]');
    await host.waitForFunction(()=>document.querySelector('#pulseStats')?.textContent.includes('1 / 1'));
    assert.match(await host.innerText('#pulseStats'),/81 bpm/);
+   await host.click('[data-mark-sync]');
+   await host.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+   });
+   await host.waitForFunction(()=>document.querySelector('#pulseStats').textContent.includes('Checks / new samples2 /'));
+   await host.click('#batchReport summary');
+   assert.match(await host.innerText('#batchReport'),/Returned/);
+   assert.match(await host.innerText('#batchReport'),/Manual refresh marked/);
+   await host.click('[data-probe]');
+   await host.click('[data-dismiss]');
+   await host.click('.metric-heart');
+   assert.match(await host.innerText('#probeHead'),/Paused.*30 min/);
+   await host.click('[data-probe]');
+   await host.waitForFunction(()=>document.querySelector('#pulseStats').textContent.includes('Checks / new samples3 /'));
    await host.click('[data-probe]');
    await host.click('[data-dismiss]');
    assert.match(await host.locator('.baseline').textContent(),/0 \/ 14/);

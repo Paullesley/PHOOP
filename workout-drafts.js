@@ -38,6 +38,7 @@ const workoutDrafts=(()=>{
  function remove(id){try{localStorage.removeItem(prefix+id);}catch{}}
  function clear(){
   detach();
+  try{localStorage.removeItem(probeKey);}catch{}
   undo=null;
   try{for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);}catch{}
  }

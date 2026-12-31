@@ -45,60 +45,161 @@ function elapsed(t){
  const sec=Math.max(0,Math.floor((Date.now()-t)/1000));
  return Math.floor(sec/60)+':'+pad(sec%60);
 }
+// Local timing history only. No BPM values, Google payloads or credentials are persisted.
+const probeKey=accountKey('tempo.pulseTiming.v1');
+function timingReport(events){
+ const checks=events.filter(e=>e.kind==='check'),batches=[],intervals=[];
+ let previous=null;
+ for(const e of events){
+  if(e.kind!=='check'){previous=null;continue;}
+  if(!e.added||e.baseline)continue;
+  const gap=previous?Math.round((e.at-previous)/1000):null;
+  if(gap!==null)intervals.push(gap);
+  batches.push({...e,gap});previous=e.at;
+ }
+ const ages=checks.map(e=>e.age).filter(finite);
+ return {checks,batches,intervals,ages,total:checks.reduce((a,e)=>a+e.added,0)};
+}
 function pulseDiagnostics(){
  const source=data,r=todayRow(),today=r.d===day(Date.now());
  const allowed=today&&!!globalThis.tempoFit?.samplePulse&&source.fitbit&&!source.historical&&!source.sample;
- show('Live data diagnostics',sampleNote()+'<div id="pulseStats"></div><p id="pulseNote" role="status"></p>'+
- (allowed?button('Start 5-minute test','data-probe','primary')+'<p>Checks Google Health every 10 seconds while visible. Close to stop. Reading age includes sync delays.</p>':'<p>Open today with Fitbit connected and synced for a timing test.</p>')+
- (today?button(workoutStart?'Stop workout timer':'Start workout timer','data-timer-toggle','pill')+'<p>Timer only. No workout is logged.</p>':'')+
- link('Heart rate history','Health','data-tab="Health"'));
- const stats=el('pulseStats'),note=el('pulseNote'),btn=sheet.querySelector('[data-probe]');
- let running=false,count=0,added=0,received=0,ms=0,next=0,began=0,busy=false,best=null;
- let watermark=lastPulse(r)?.t||0;
- const valid=()=>stats.isConnected&&sheet.open&&source===data&&!document.hidden;
- function stop(msg){running=false;if(btn)btn.disabled=true;note.textContent=msg;}
+ const stamp=t=>clock(t)+':'+pad(new Date(t).getSeconds());
+ const span=s=>s==null?'—':Math.floor(s/60)+'m '+pad(Math.floor(s%60))+'s';
+ let run=null,storage=true;
+ if(!source.sample)try{
+  const saved=JSON.parse(localStorage.getItem(probeKey));
+  if(saved&&Array.isArray(saved.events)&&[15,30,60].includes(saved.minutes))run=saved;
+ }catch{storage=false;}
+ show('Live data diagnostics',sampleNote()+'<div id="probeHead"></div><p id="pulseNote" role="status"></p>'+
+  '<div id="probeControls"></div><div id="pulseStats"></div>'+
+  '<details id="batchReport"><summary>Sync timeline</summary><div></div></details>'+
+  '<p>Checks every 10 seconds while visible. Time away is paused. The first check and checks after gaps establish a baseline. Batches show when Tempo first saw newer readings, not the exact Fitbit sync time.</p>'+
+  '<p>Timing results stay in this browser for your account until cleared. Only the latest test is kept.</p>'+
+  (today?button(workoutStart?'Stop workout timer':'Start workout timer','data-timer-toggle','pill')+'<p>Timer only. No workout is logged.</p>':'')+
+  link('Heart rate history','Health','data-tab="Health"'));
+ const stats=el('pulseStats'),note=el('pulseNote'),controls=el('probeControls'),head=el('probeHead'),timeline=el('batchReport');
+ let active=false,away=false,last=0,next=0,busy=false,generation=0,tick,baseline=true;
+ const valid=()=>stats.isConnected&&sheet.open&&source===data;
+ function persist(){
+  if(!run||source.sample)return;
+  try{localStorage.setItem(probeKey,JSON.stringify(run));storage=true;}
+  catch{storage=false;}
+ }
+ function buttons(){
+  controls.toggleAttribute('data-running',active);
+  const clear=button('Clear test','data-delete-probe','pill');
+  controls.innerHTML=(active?
+   button('Stop test','data-probe','primary')+button('Mark Google Health refresh','data-mark-sync','pill'):
+   (allowed?(run&&!run.done?button('Resume test','data-probe','primary'):(!run?
+    '<label>Test duration<select id="probeDuration">'+[15,30,60].map(n=>'<option value="'+n+'">'+n+' minutes</option>').join('')+'</select></label>'+
+    button('Start test','data-probe','primary'):'')):'<p>Open today with Fitbit connected and synced for a timing test.</p>')+
+    (run?clear:''));
+ }
  function paint(){
-  const p=lastPulse(r);
+  const p=lastPulse(r),report=timingReport(run?.events||[]),{checks,batches,ages,intervals}=report;
+  const response=checks.at(-1);
+  head.innerHTML=(run?'<strong>'+(run.done?'Complete':away?'Away':active?'Measuring':'Paused')+' · '+span(run.ms/1000)+' / '+Number(run.minutes)+' min</strong><progress aria-label="Observed time" value="'+Number(run.ms)+'" max="'+run.minutes*60000+'"></progress>':'')+
+   (storage?'':'<p role="alert">Storage unavailable. Keep Tempo open or results may be lost.</p>');
   stats.innerHTML=item('Latest pulse',p?p.v+' bpm':'—')+item('Personal zone',zoneFor(r,p)||'—')+
-   item('Reading time',p?clock(p.t)+':'+pad(new Date(p.t).getSeconds()):'—')+
-   item('Reading age',p?Math.floor((Date.now()-p.t)/1000)+' s':'—')+
-   item('Last response',received?pulseAge(received)+' ago · '+ms+' ms':'—')+
-   item('Checks / new samples',count+' / '+added)+item('Freshest at receipt',best===null?'—':best+' s');
+   item('Reading time',p?stamp(p.t):'—')+item('Reading age',p?span((Date.now()-p.t)/1000):'—')+
+   item('Last response',response?pulseAge(response.at)+' ago · '+Number(response.ms)+' ms':'—')+
+   item('Checks / new samples',checks.length+' / '+report.total)+
+   item('Observed batches',batches.length)+item('Median batch interval',span(median(intervals)))+
+   item('Fastest / slowest gap',intervals.length?span(Math.min(...intervals))+' / '+span(Math.max(...intervals)):'—')+
+   item('Median reading age',span(median(ages)))+item('Freshest at receipt',ages.length?span(Math.min(...ages)):'—')+
+   item('Checks within 30s',ages.length?ages.filter(s=>s<=30).length+' / '+ages.length:'—');
+  timeline.hidden=!run;
+  const labels={away:'Left Tempo',back:'Returned',pause:'Paused',resume:'Resumed',gap:'Interrupted',manual:'Manual refresh marked',error:'Request failed'};
+  const entries=(run?.events||[]).filter(e=>e.kind!=='check'||e.added||e.baseline);
+  if(timeline.dataset.size!==String(entries.length)){
+   timeline.dataset.size=entries.length;
+   const byTime=new Map(batches.map(b=>[b.at,b]));
+   timeline.querySelector('div').innerHTML=entries.slice().reverse().map(e=>{
+    const gap=byTime.get(e.at)?.gap;
+    return item(stamp(e.at),e.kind==='check'?(e.baseline?'Baseline · ':'')+'+'+Number(e.added)+' samples'+(gap!=null?' · '+span(gap):''):esc(labels[e.kind]||'Event'));
+   }).join('')||'<p>Waiting for the first check.</p>';
+  }
+ }
+ function event(kind){run.events.push({kind,at:Date.now()});baseline=true;persist();}
+ function stop(kind,message){
+  active=false;away=false;generation++;busy=false;
+  if(kind)event(kind);else persist();
+  buttons();note.textContent=message;paint();
  }
  async function poll(){
-  busy=true;const sent=Date.now();next=sent+10000;
+  const id=generation,sent=Date.now();
+  busy=true;next=next&&sent-next<2000?next+10000:sent+10000;
   try{
    const pts=await tempoFit.samplePulse();
-   if(!running||!valid())return;
-   received=Date.now();ms=received-sent;count++;
-   const seen=new Set();
+   if(id!==generation||!active||!valid()||document.hidden)return;
+   const at=Date.now(),seen=new Set();
+   let newest=run.watermark;
    for(const p of pts){
-    if(!finite(p.v)||p.v<=0||p.t>received||p.d!==r.d)continue;
-    if(p.t>watermark)seen.add(p.t);
-    if(p.t>=watermark){latestProbe.set(source,p);watermark=p.t;}
+    if(!finite(p.v)||p.v<=0||p.t>at)continue;
+    if(p.t>run.watermark)seen.add(p.t);
+    if(p.t>=newest){latestProbe.set(source,p);newest=p.t;}
    }
-   added+=seen.size;
-   const p=lastPulse(r);
-   if(p)best=Math.min(best??Infinity,Math.floor((received-p.t)/1000));
-   note.textContent=seen.size?'New readings received.':count===1?'Baseline checked.':'No newer reading yet.';
-   if(tab==='Home')document.querySelector('.metricRow')?.replaceWith(makeStrip(r));
-   paint();
-  }catch(e){stop(e.status===429?'Rate limited. Try later.':'Test stopped. Check your connection and refresh Fitbit.');}
-  finally{busy=false;}
+   run.watermark=newest;
+   run.events.push({kind:'check',at,ms:at-sent,added:seen.size,baseline,age:newest?Math.floor((at-newest)/1000):null});
+   note.textContent=baseline?'Baseline checked.':seen.size?'New readings received.':'No newer reading yet.';
+   baseline=false;persist();paint();
+   const bar=document.querySelector('.metricRow');
+   if(tab==='Home'&&bar)bar.outerHTML=todayWidgets(r);
+  }catch(e){
+   if(id===generation)stop('error',e.status===429?'Rate limited. Resume later.':'Check your connection and refresh Fitbit, then resume.');
+  }finally{if(id===generation)busy=false;}
  }
- function makeStrip(row){const t=document.createElement('template');t.innerHTML=todayWidgets(row);return t.content;}
- if(btn)btn.onclick=()=>{if(running)return stop('Test stopped.');running=true;began=Date.now();btn.textContent='Stop test';poll();};
- const timer=sheet.querySelector('[data-timer-toggle]');
- if(timer)timer.onclick=()=>{workoutStart=workoutStart?0:Date.now();sheet.close();go('Home',true);};
- paint();
- const tick=setInterval(()=>{
-  if(!valid()){stop('Test stopped. Reopen to restart.');clearInterval(tick);return;}
-  if(running){
-   if(Date.now()-began>=300000||count>=30)stop('Test complete.');
-   else if(!busy&&Date.now()>=next)poll();
+ function step(){
+  if(!valid()){dispose();return;}
+  if(active&&!away&&!document.hidden){
+   const now=Date.now(),delta=now-last;last=now;
+   if(delta>15000||delta<0){generation++;busy=false;event('gap');next=0;}
+   else run.ms=Math.min(run.minutes*60000,run.ms+delta);
+   if(run.ms>=run.minutes*60000){run.done=true;stop(null,'Test complete. Clear this result to start another test.');return;}
+   if(!busy&&now>=next)poll();
   }
   paint();
- },1000);
+ }
+ function leave(){
+  if(!active||away)return;
+  away=true;generation++;busy=false;event('away');
+ }
+ function visibility(){
+  if(document.hidden)return leave();
+  if(active&&away&&valid()){
+   away=false;last=Date.now();next=0;event('back');step();
+  }
+ }
+ function dispose(){
+  if(active)stop('pause','Paused.');
+  clearInterval(tick);
+  document.removeEventListener('visibilitychange',visibility);
+  window.removeEventListener('pagehide',leave);
+  window.removeEventListener('pageshow',visibility);
+  sheet.removeEventListener('close',dispose);
+ }
+ controls.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-delete-probe')){
+   if(!confirm('Clear this test and its timeline?'))return;
+   try{localStorage.removeItem(probeKey);}catch{note.textContent='Unable to clear browser storage.';return;}
+   run=null;buttons();paint();note.textContent='';return;
+  }
+  if(b.hasAttribute('data-mark-sync')){
+   event('manual');note.textContent='Refresh marked. The next check starts a new baseline.';paint();return;
+  }
+  if(active)return stop('pause','Test paused. Resume whenever you are ready.');
+  if(!allowed||run?.done)return;
+  if(!run)run={minutes:Number(el('probeDuration').value),ms:0,events:[],watermark:lastPulse(r)?.t||0};
+  else event('resume');
+  active=true;baseline=true;last=Date.now();next=0;persist();buttons();step();
+ };
+ const timer=sheet.querySelector('[data-timer-toggle]');
+ if(timer)timer.onclick=()=>{workoutStart=workoutStart?0:Date.now();sheet.close();go('Home',true);};
+ document.addEventListener('visibilitychange',visibility);
+ window.addEventListener('pagehide',leave);window.addEventListener('pageshow',visibility);
+ sheet.addEventListener('close',dispose);
+ buttons();paint();tick=setInterval(step,1000);
 }
 setInterval(()=>{
  if(document.hidden)return;
