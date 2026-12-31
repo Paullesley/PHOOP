@@ -120,3 +120,5 @@ main:has(.circle-tabs) h1{font-size:32px;letter-spacing:-1.2px;margin-bottom:13p
 #main .friendtoolbar .pill{color:white;background:#ffffff13}
 #main .selfbutton .portrait{background:linear-gradient(130deg,#a33369,#5046a7);color:white}
 #main .race-line progress{accent-color:#bcacff}
+/* Keep the carousel within the content column, including narrow phones. */
+#main .highlights{margin-inline:0;padding-inline:0;scroll-padding-inline:0}

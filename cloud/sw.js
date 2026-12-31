@@ -1,5 +1,5 @@
 // Public resources only. Never intercept OAuth, API, invite or account-specific responses.
-const cacheName='tempo-public-v3';
+const cacheName='tempo-public-v4';
 const assets=['/offline.html','/offline-workout.js','/account.css','/privacy.html','/tempo.webmanifest','/tempo-180.png','/tempo-192.png','/tempo-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(assets))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

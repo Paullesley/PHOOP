@@ -97,7 +97,7 @@ function sleepQuality(row,history,goal){
 const REC_VERSION='R2', BASE_DAYS=28, MIN_NIGHTS=14, MIN_RECENT=4, MORNING=4*60*minute;
 function nightProblem(r){
  const s=r.sleep;
- if(r.conflict)return 'Conflicting sleep or heart records. Check the source in Data lab.';
+ if(r.conflict)return 'Conflicting sleep or heart records. Check More → Data → Advanced.';
  if(!s||s.manual||s.main===false||!s.stages?.length)return 'Needs a staged main sleep from your tracker.';
  const span=(s.t-s.start)/minute;
  if(!finite(span)||span<180||span>=1440||!(r.minutes>0&&r.minutes<=span+1))

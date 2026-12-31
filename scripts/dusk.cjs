@@ -34,7 +34,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     {name:'HiddenStats',received:{packet:[{date:day(Date.now()),steps:700}]}},
     {name:'OldStats',received:{packet:[{date:dateBefore(day(Date.now()),7),sessions:3}]}}
    ]));
-   assert.doesNotMatch(excluded.split('</section>')[0],/HiddenStats|OldStats/);
+   const [month,week]=excluded.split('</details>');
+   assert.doesNotMatch(month,/HiddenStats/);
+   assert.match(month,/OldStats/);
+   assert.doesNotMatch(week.split('</section>')[0],/HiddenStats|OldStats/);
   }
   else{
    assert.equal(await page.locator('.bars button').count(),7);
@@ -61,7 +64,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  }
  await page.click('[data-sport=Running]');
  assert.equal(await page.locator('#distance').isVisible(),true);
- await page.click('[data-expand-sports]');
+ assert.equal(await page.locator('[data-sport]:visible').count(),6);
  await page.click('[data-sport=Strength]');
  await page.click('[data-new-lift]');
  assert.equal(await page.locator('.setrow').count(),2);

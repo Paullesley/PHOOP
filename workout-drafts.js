@@ -4,13 +4,22 @@ const workoutDrafts=(()=>{
  const prefix='tempo.work.v1.'+(tempoAccount||'local')+'.',marker='tempo.work.active';
  let undo=null;
  const makeId=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-');
+ const device='tempo.work.device';
+ function enabled(){try{return localStorage.getItem(device)===prefix;}catch{return false;}}
+ function setting(){
+  if(!tempoAccount||data.sample)return '';
+  return section('Offline workouts',button(enabled()?'Disable offline launch':'Enable offline launch','data-offline-launch','pill')+
+   '<p>Personal devices only. After closing Tempo, anyone using this browser offline can add drafts for you, but cannot see your log. Sign out to disable. Requires the app to have loaded online first.</p><small role="status" id="launchStatus"></small>');
+ }
  function identify(){
   try{
-   if(tempoAccount&&!data.sample)sessionStorage.setItem(marker,prefix);
+   if(tempoAccount&&!enabled())localStorage.removeItem(device);
+   if(data.sample)sessionStorage.setItem(marker,'sample');
+   else if(tempoAccount)sessionStorage.setItem(marker,prefix);
    else sessionStorage.removeItem(marker);
   }catch{}
  }
- function detach(){try{sessionStorage.removeItem(marker);}catch{}}
+ function detach(){try{sessionStorage.removeItem(marker);if(enabled())localStorage.removeItem(device);}catch{}}
  function list(){
   if(data.sample)return [];
   const found=[];
@@ -28,6 +37,7 @@ const workoutDrafts=(()=>{
  }
  function remove(id){try{localStorage.removeItem(prefix+id);}catch{}}
  function clear(){
+  detach();
   undo=null;
   try{for(const key of Object.keys(localStorage))if(key.startsWith(prefix))localStorage.removeItem(key);}catch{}
  }
@@ -41,6 +51,7 @@ const workoutDrafts=(()=>{
   const sets=[...f.querySelectorAll('.setrow')].map(row=>Object.fromEntries([...row.querySelectorAll('[name]')].map(x=>[x.name,x.value])));
   const w={type:get('type'),time:get('time'),mins:get('mins'),effort:get('effort'),km:get('km'),sets,skipPerformance:get('skipPerformance')==='yes'};
   if(f.dataset.fitStart)w.fitStart=Number(f.dataset.fitStart);
+  if(f.dataset.fitSport)w.fitSport=f.dataset.fitSport;
   const record={...f.draft,at:Date.now(),w};
   try{
    localStorage.setItem(prefix+record.id,JSON.stringify(record));
@@ -72,7 +83,15 @@ const workoutDrafts=(()=>{
  }
  function click(b){
   const a=b.dataset;
-  if(a.drafts!==undefined)showList();
+  if(a.offlineLaunch!==undefined){
+   try{
+    if(enabled())localStorage.removeItem(device);
+    else if(tempoAccount&&!data.sample&&navigator.serviceWorker?.controller)localStorage.setItem(device,prefix);
+    else throw Error();
+    render();
+    el('launchStatus').textContent=enabled()?'Offline launch enabled here.':'Offline launch disabled.';
+   }catch{el('launchStatus').textContent='Reload online and check that browser storage is available.';}
+  }else if(a.drafts!==undefined)showList();
   else if(a.resume)resume(a.resume);
   else if(a.copyDraft){
    const d=list().find(r=>r.id===a.copyDraft);if(!d)return true;
@@ -100,7 +119,7 @@ const workoutDrafts=(()=>{
  }
  function duplicate(f,w){
   if(f.dataset.index!=='new')return false;
-  const same=(current().workouts||[]).find(v=>w.fitStart&&v.fitStart===w.fitStart||v.type===w.type&&v.time===w.time&&v.mins===w.mins&&JSON.stringify(v.sets)===JSON.stringify(w.sets));
+  const same=(current().workouts||[]).find(v=>w.fitStart&&v.fitStart===w.fitStart&&(!w.fitSport||!v.fitSport||w.fitSport===v.fitSport)||v.type===w.type&&v.time===w.time&&v.mins===w.mins&&JSON.stringify(v.sets)===JSON.stringify(w.sets));
   if(!same)return false;
   const sig=JSON.stringify(w);
   if(f.confirmedDuplicate===sig&&!w.fitStart)return false;
@@ -117,5 +136,5 @@ const workoutDrafts=(()=>{
  for(const name of ['online','offline'])addEventListener(name,paint);
  el('sheet').addEventListener('close',paint);
  addEventListener('storage',e=>{if(e.key?.startsWith(prefix))paint();});
- return {bind,persist,complete,deleted,clear,click,duplicate,banner,identify,detach};
+ return {bind,persist,complete,deleted,clear,click,duplicate,banner,identify,detach,setting};
 })();

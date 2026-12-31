@@ -46,18 +46,50 @@ function manualInterval(date,w){
  if(!finite(start)||!finite(w.mins)||w.mins<=0)return null;
  return [start,start+w.mins*minute];
 }
-function matchesFitbit(date,ex,w){
- if(w.fitStart!=null)return w.fitStart===ex.t;
- const interval=manualInterval(date,w);
- if(!interval)return false;
- const [start,end]=interval;
- const overlap=Math.min(end,ex.end)-Math.max(start,ex.t);
- return overlap>0&&overlap>=.5*Math.min(end-start,ex.end-ex.t);
+// Reconcile once per day. One manual log can account for at most one device session.
+function fitSport(label){
+ const name=String(label||'').toLowerCase().replace(/[_-]+/g,' ');
+ if(/strength|\bweights?\b|weight ?lifting|resistance training|bodybuilding|powerlifting/.test(name))return 'Strength';
+ if(/cycl|bik|spinning|\bspin\b/.test(name))return 'Cycling';
+ if(/run|jog/.test(name))return 'Running';
+ if(/walk|hik/.test(name))return 'Walking';
+ if(/swim/.test(name))return 'Swimming';
+ return 'Other cardio';
+}
+function reconcileSessions(date,row,manual){
+ const unique=new Map(),matches=new Map(),used=new Set(),candidates=[];
+ for(const [i,ex] of (row?.exercise||[]).entries()){
+   if(!finite(ex.t)||!finite(ex.end)||ex.end<=ex.t)continue;
+   // The same session can be fetched again with an updated finish time.
+   // Match the persisted Fitbit identity (start and original sport).
+   const sport=fitSport(ex.label),key=ex.t+'|'+sport;
+   const previous=unique.get(key);
+   if(!previous||previous.ex.end<ex.end)unique.set(key,{ex,sport,i});
+ }
+ const remaining=[];
+ for(const {ex,sport,i} of unique.values()){
+   remaining.push(i);
+   manual.forEach((w,j)=>{
+     if(w.fitStart!=null){
+       if(w.fitStart===ex.t&&(!w.fitSport||w.fitSport===sport))
+         candidates.push({i,j,score:(w.fitSport||w.type)===sport?4:3});
+       return;
+     }
+     if(sport!==w.type||sport==='Other cardio')return;
+     const interval=manualInterval(date,w);if(!interval)return;
+     const [a,b]=interval,overlap=Math.min(ex.end,b)-Math.max(ex.t,a);
+     const ratio=overlap/Math.max(b-a,ex.end-ex.t);
+     if(ratio>=.5)candidates.push({i,j,score:ratio});
+   });
+ }
+ for(const {i,j} of candidates.sort((a,b)=>b.score-a.score)){
+   if(matches.has(i)||used.has(j))continue;
+   matches.set(i,j);used.add(j);
+ }
+ return {matches,pending:remaining.filter(i=>!matches.has(i))};
 }
 function unmatchedFitbitWorkouts(date,row,manual){
- const list=(row?.exercise||[]).filter(ex=>finite(ex.t)&&finite(ex.end)&&ex.end>ex.t);
- if(!list.length)return [];
- return list.filter(ex=>!manual.some(w=>matchesFitbit(date,ex,w)))
+ return reconcileSessions(date,row,manual).pending.map(i=>row.exercise[i])
    .map(ex=>({mins:Math.max(1,Math.round((ex.end-ex.t)/minute)),label:ex.label,t:ex.t,end:ex.end}));
 }
 function summaryForDate(date){
@@ -151,9 +183,9 @@ function friendsPage(){
  ${socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
  `<div class="circle-tabs">${['Circle','Compete','Awards'].map(k=>socialButton(k,'circleTab',k,k===circleTab?'chosen':'')).join('')}</div>`+
  (circleTab==='Awards'?cabinet():circleTab==='Compete'?league(state.friends):
- circleHighlights(state.friends)+sharedUpdates(state.friends)+
  `<div class="flex"><h2 class="circle-title">My circle</h2>${socialButton('Refresh','view','','ftext')}</div>`+
  (state.friends.map(friendCard).join('')||'<section class="card"><h2>Start your group</h2><p>Create an invite or enter a friend’s code. You both choose what to share after approval.</p></section>')+
+ sharedUpdates(state.friends)+circleHighlights(state.friends)+
  (state.incoming.length?section('Requests',state.incoming.map(f=>request(f,true)).join('')):'')+
  (state.outgoing.length?section('Awaiting approval',state.outgoing.map(f=>request(f,false)).join('')):'')+
  `<p class="hint">${state.friends.some(x=>x.auto)?'Auto-sharing updates when you open or use Tempo. Only selected fields are sent.':'Only shared days count. Choose a friend to share once or turn on automatic sharing.'}</p>`);
@@ -245,6 +277,14 @@ function previewWeek(keys,auto=false,saveHistory=false){
  `<p>${data.sample?'This is a local simulation.':'These summaries go to your group server for this friend. The server operator controls storage.'} ${auto?'You can pause automatic updates or stop sharing at any time. ':''}${saveHistory?'You can clear saved history (up to 35 days kept) anytime. ':''}No raw readings, routes or journal entries are included. Copies already saved by another person cannot be recalled.</p>`+
  (hasData||auto?socialButton(label+esc(weekDraft.name),'confirmShare',weekDraft.id,'primary'):'')+socialButton('Change selection','compose',weekDraft.id,'skiptrial'));
 }
+async function circleRequest(req){
+ const res=await fetch('/friends',{method:'POST',credentials:'same-origin',cache:'no-store',
+   headers:{'Content-Type':'application/json','X-Tempo':'friends',...(onlineFriends?{'X-Tempo-Account':tempoAccount}:{})},body:JSON.stringify(req),signal:AbortSignal.timeout(10000)});
+ if(onlineFriends&&(res.redirected||!res.headers.get('content-type')?.includes('application/json')||res.status===401))throw Error('Reload to sign in again.');
+ const result=await res.json();
+ if(!res.ok)throw Error(result.error||'Refresh and retry.');
+ return result.snapshot;
+}
 async function friendsRequest(action,params={}){
  if(socialBusy||tab!=='Friends')return;
  const epoch=friendEpoch;
@@ -257,12 +297,7 @@ async function friendsRequest(action,params={}){
      next=circles.view(sandboxFriends,'me',Date.now());
    }else{
      if(!friendsPilot)throw Error('Start the private pilot first.');
-     const res=await fetch('/friends',{method:'POST',credentials:'same-origin',cache:'no-store',
-       headers:{'Content-Type':'application/json','X-Tempo':'friends',...(onlineFriends?{'X-Tempo-Account':tempoAccount}:{})},body:JSON.stringify(req),signal:AbortSignal.timeout(10000)});
-     if(onlineFriends&&(res.redirected||!res.headers.get('content-type')?.includes('application/json')||res.status===401))throw Error('Reload to sign in again.');
-     const result=await res.json();
-     if(!res.ok)throw Error(result.error||'Refresh and retry.');
-     next=result.snapshot;
+     next=await circleRequest(req);
    }
    if(epoch!==friendEpoch||tab!=='Friends')return false;
    cacheFriendSnapshot(next);

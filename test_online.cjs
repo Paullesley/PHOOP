@@ -6,7 +6,8 @@ async function run(root,key) {
  const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{});
  const errors=[];
  const device=async (width,url=root)=>{
-   const page=await browser.newPage({viewport:{width,height:800}});
+   const context=await browser.newContext({viewport:{width,height:800}});
+   const page=await context.newPage();
    page.setDefaultTimeout(15000);
    page.on('pageerror',err=>errors.push(String(err)));
    await page.goto(url);
@@ -56,7 +57,27 @@ async function run(root,key) {
    assert.equal(await host.inputValue('#workout [name=reps]'),'11');
    await host.click('[data-dismiss]');await host.click('[data-drafts]');
    await host.click('[data-drop]');await host.click('[data-confirm-drop]');
-   console.log('Signed-in offline capture and draft recovery after reload passed.');
+   await more(host);
+   await host.click('[data-offline-launch]');
+   assert.equal(await host.evaluate(()=>localStorage.getItem('tempo.work.device')),'tempo.work.v1.owner.');
+   const cold=await host.context().newPage();
+   await host.context().setOffline(true);
+   try{
+    await cold.goto(root+'/');
+    assert.equal(await cold.evaluate(()=>sessionStorage.getItem('tempo.work.active')),null);
+    assert.ok(await cold.isVisible('#quick'));
+    await cold.fill('#quick [name=lift]','Fresh tab test');
+    await cold.getByText(/Draft saved on this device/).waitFor();
+   }finally{await cold.close();await host.context().setOffline(false);}
+   await host.reload();
+   await host.click('[data-drafts]');await host.click('[data-resume]');
+   assert.equal(await host.inputValue('#workout [name=lift]'),'Fresh tab test');
+   await host.click('[data-dismiss]');await host.click('[data-drafts]');
+   await host.click('[data-drop]');await host.click('[data-confirm-drop]');
+   await more(host);await host.click('[data-offline-launch]');
+   assert.equal(await host.evaluate(()=>localStorage.getItem('tempo.work.device')),null);
+   await host.reload();
+   console.log('Signed-in offline capture, fresh offline tab, recovery and disable passed.');
    await host.waitForSelector('.fit-welcome');
    if(process.env.PREVIEW_DIR)await host.screenshot({path:process.env.PREVIEW_DIR+'/welcome.png'});
    await host.click('.fit-welcome');
@@ -73,10 +94,14 @@ async function run(root,key) {
    assert.ok(await a.isDisabled('#saveKey .enter'));await a.check('#savedCheck');
    await a.click('#saveKey .enter');await a.waitForSelector('nav');
    assert.equal(await a.locator('#mode').textContent(),'Personal');
-   await friends(a);
-   await a.fill('[name=name]','Morgan');
+   await a.waitForSelector('#nicknameStep');
+   await a.fill('#nicknameStep [name=name]','Morgan');
    assert.equal(await a.locator('[name=join]').count(),0);
-   await a.click('form[data-social=create] .primary');
+   await a.click('#nicknameStep .primary');
+   await a.waitForSelector('#guide [data-fit=open]');
+   await a.click('#guide [data-next]');
+   await a.click('#guide [data-private]');
+   await friends(a);
    await a.waitForSelector('.selfbutton');
    await a.click('nav [data-tab=Home]');await a.click('[data-work=new]');
    await a.fill('[name=lift]','Bench press');await a.fill('[name=kg]','80');await a.fill('[name=reps]','8');
@@ -266,7 +291,7 @@ async function run(root,key) {
    assert.ok(await host.evaluate(()=>current().workouts.some(w=>w.fitStart&&w.effort===8&&w.mins===77&&w.sets.length===0)));
    assert.equal(await host.evaluate(()=>summaryForDate(todayRow().d).sessions),await host.evaluate(()=>current().workouts.length));
    console.log('Detected lifting session confirmed once with effort and no invented sets.');
-   await more(host);await host.click('#main [data-fit=open]');
+   await more(host);await host.click('[data-tab=Coverage]');await host.click('#main [data-fit=open]');
    await host.click('[data-fit=disconnect]');await host.click('[data-fit=confirm]');
    await host.waitForFunction(()=>!data.fitbit);
    console.log('Mobile Fitbit passed: automatic fetch, two-page step totals, disconnect and local clearing.');

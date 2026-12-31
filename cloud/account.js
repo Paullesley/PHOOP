@@ -3,7 +3,7 @@
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
  const entry=document.querySelector('#entry');
  const account=document.documentElement.dataset.account;
- if(!account)try{sessionStorage.removeItem('tempo.work.active');}catch{}
+ if(!account)try{sessionStorage.removeItem('tempo.work.active');localStorage.removeItem('tempo.work.device');}catch{}
  async function post(path,action,fields={}) {
    const res=await fetch(path,{method:'POST',cache:'no-store',credentials:'same-origin',
      headers:{'Content-Type':'application/json','X-Tempo':'account',...(account?{'X-Tempo-Account':account}:{})},
@@ -52,7 +52,9 @@
        save.querySelector('.copyKey').onclick=e=>copy(e.target,field);
        const confirm=save.querySelector('#savedCheck'),open=save.querySelector('.enter');
        confirm.onchange=()=>{open.disabled=!confirm.checked};
-       open.onclick=()=>{if(!confirm.checked)return;markSaved(result.account);field.value='';openApp();};
+       open.onclick=()=>{if(!confirm.checked)return;markSaved(result.account);field.value='';
+         try{sessionStorage.setItem('tempo.welcome.'+result.account,'1')}catch{}
+         openApp();};
      }catch(e){error.textContent=e.message;submit.disabled=false;}
    });
    return;

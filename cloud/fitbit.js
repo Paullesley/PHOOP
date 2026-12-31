@@ -67,7 +67,7 @@ globalThis.tempoFit=(()=>{
    let body='<div data-fit-panel><p class="fitstatus" data-fit-status></p>'+(note?'<p role="alert">'+esc(note)+'</p>':'');
    if(state?.connected&&syncTime())body+='<p>'+esc(syncTime())+'</p>';
    if(!state)body+=act('Retry','open');
-   else if(!state.configured)body+='<p>Your group needs a Google Health web client before you can connect your tracker. No billing setup is needed in Tempo. Manual imports remain available under Data source.</p>';
+   else if(!state.configured)body+='<p>Your group needs a Google Health web client before you can connect your tracker. No billing setup is needed in Tempo. Manual imports remain available under More → Data.</p>';
    else if(!state.connected||state.reconnect)body+=
      (!state.connected&&!note?'<p>First, finish setup in the Google Health mobile app. Use the same personal Google account here.</p>':'')+
      '<p>Tempo reads activity, exercise, sleep stages, heart rate, HRV, oxygen, breathing and temperature through Google Health for your dashboard, trends and recovery estimates. It checks your Google Health identifier to keep accounts separate.</p>'+
@@ -171,7 +171,7 @@ globalThis.tempoFit=(()=>{
      next.hasReadings=hasData;
      checkedAt=next.captured;
      historyDate=history?through:'';
-     note=missing?missing+' streams unavailable. See Data lab.':!hasData?'Waiting for readings. Sync in Google Health.':'';
+     note=missing?missing+' streams unavailable. See More → Data.':!hasData?'Waiting for readings. Sync in Google Health.':'';
      if(hasData||!data.fitbit||history)waiting={next,through,history};
    }catch(e){if(run===epoch)note=e.status?e.message:'Sync interrupted. Try again.';}
    finally{working=false;progress='';paint();apply();if(panelOpen())panel();}

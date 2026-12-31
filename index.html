@@ -37,14 +37,15 @@
 <dialog id="sheet"></dialog>
 <dialog id="importer">
 <button class="close" aria-label="Close dialog">×</button>
-<div class="eyebrow">GOOGLE HEALTH</div><h2>Choose data source</h2>
+<div class="eyebrow">GOOGLE HEALTH</div><h2>Switch data</h2>
 <!--source-options-->
 <p>Log workouts, meals and check-ins on this device. Your personal log stays separate from sample data.</p>
 <button class="primary" id="personal">Start personal log</button>
-<p>Already have a Tempo snapshot? Open it to view your tracker data. Reloading clears the snapshot and keeps your personal log.</p>
+
 <!--end-source-options-->
 <input type="file" accept=".json,application/json" id="file" hidden>
-<button class="primary" id="choose">Import snapshot</button> <button id="demo">Use sample data</button>
+<button id="demo">Use sample data</button>
+<details class="advanced"><summary>Advanced</summary><p>Open a saved Tempo file. Reloading clears the snapshot and keeps your personal log.</p><button class="primary" id="choose">Import snapshot</button></details>
 <div role="alert" id="error"></div>
 </dialog>
 </body></html>

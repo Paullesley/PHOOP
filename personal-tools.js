@@ -19,13 +19,12 @@ function coveragePage(r){
  const dates=Object.keys(book.archive||{}).sort(),days=performanceDays(book,rows,r.d).filter(x=>x.age<30);
  const count=k=>days.filter(x=>finite(x[k])).length+' / 30';
  const action=book.keepHistory?'Pause saving':'Save daily summaries';
- return section('Data coverage',item('Current source',data.sample?'Sample':data.manual?'Manual':data.fitbit?'Fitbit':'Imported')+
+ return section('Last 30 days',item('Current source',data.sample?'Sample':data.manual?'Manual':data.fitbit?'Fitbit':'Imported')+
  (globalThis.tempoFit&&!data.sample?'<div class="pair"><span>Fitbit</span><strong data-fit-status>Checking…</strong></div>':'')+
  (data.fitbit?item('Unavailable streams',Object.keys(data.errors||{}).length):'')+
  item('Snapshot',data.captured?esc(new Date(data.captured).toLocaleString()):'—')+
  item('Sleep',count('sleep'))+item('Steps',count('steps'))+item('Resting heart rate',count('pulse'))+item('Nightly HRV',count('hrv'))+
- '<p>Days with readings in the 30 days ending on the selected date. Includes available archived values. A recorded day may be incomplete.</p>'+
- (tempoAccount?link('Fitbit sync','Health','data-fit="open"'):'')+link('Stream details','chart','data-tab="Data lab"'))+
+ '<p>Days with readings in the 30 days ending on the selected date. Includes available archived values. A recorded day may be incomplete.</p>')+
  section('Personal archive',item('Daily summaries',dates.length+' / 730')+(dates.length?'<p>'+dates[0]+' to '+dates.at(-1)+'</p>':'')+
  '<p>Keep up to 730 dates of Fitbit sleep minutes, steps, resting heart rate and HRV in your personal log for Reports. This includes earlier windows you load. Missing readings keep the last available value. Account sync, if enabled, includes this archive in your encrypted log. No raw traces or new Friends sharing.</p>'+
  (data.sample?'<p>Switch to personal mode to enable history.</p>':button(action,'data-pilot="history"','primary')+(dates.length?button('Clear archive','data-pilot="clear"','danger'):''))+
@@ -52,14 +51,14 @@ function welcomeView(){
  link('Plan a workout','Strength','data-tab="Programme"')+link('Customise home','Home','data-customise')+
  (p?.reminder?link('Calendar reminder','clock','data-pilot="calendar"',esc(p.reminder)):'') )+
  section('Your data',(tempoAccount?link(data.fitbit?'Fitbit settings':'Connect Fitbit','Health','data-fit="open"'):'')+
- link('Data coverage','chart','data-tab="Coverage"')+
+ link('Data','chart','data-tab="Coverage"')+
  (data.sample?link('Use personal log','Journal','data-open="personal"'):'')+
  '<p>Daily archiving is optional. You choose which summaries to share with friends.</p>');
 }
 function personalNotice(r){
  if(data.sample||r.d!==day(Date.now()))return '';
  const p=book.preferences;
- if(!p)return link('Set your goals','Home','data-tab="Setup"');
+ if(!p)return '';
  return p.reminder&&clock(Date.now())>=p.reminder&&!current().check?
   link('Daily check-in due','Journal','data-tab="Journal"',esc(p.reminder)):'';
 }
@@ -244,4 +243,66 @@ function pilotAction(action){
  }
  if(action==='clear')show('Clear daily summaries?', '<p>Stops archiving and removes saved daily summaries from this log, including synced copies on the next successful sync. Workouts and snapshots stay separate.</p>'+button('Clear daily summaries','data-pilot="confirmClear"','danger'));
  if(action==='confirmClear'&&!data.sample){book.keepHistory=false;delete book.archive;save();sheet.close();render();}
+}
+
+// Start once after an invitation is redeemed. Only the step number survives OAuth.
+function startWelcome(preview=false){
+ const key='tempo.welcome.'+tempoAccount;
+ let step=0;
+ if(!preview){
+   if(!tempoAccount||data.sample)return;
+   try{step=Number(sessionStorage.getItem(key))}catch{return}
+   if(![1,2,3].includes(step))return;
+   if(new URLSearchParams(location.search).get('fitbit')==='linked')step=3;
+ }else step=1;
+ const guide=document.createElement('dialog');
+ guide.id='guide';guide.setAttribute('aria-labelledby','guideTitle');
+ document.body.append(guide);
+ function remember(n){
+   if(!preview)try{if(n)sessionStorage.setItem(key,String(n));else sessionStorage.removeItem(key)}catch{}
+ }
+ function finish(share=false){
+   remember(0);guide.close();guide.remove();
+   if(share)go('Friends',true);
+ }
+ function draw(n){
+   step=n;remember(n);
+   const titles=['','What should friends call you?','Connect your Fitbit','Choose what to share'];
+   const body=n===1?`<p>Your group will see this nickname. Your health data stays private.</p>
+    <form id="nicknameStep">${field('name','Nickname','','required maxlength="30" autocomplete="nickname" placeholder="Your nickname"')}
+    <p role="alert"></p>${submit('Continue')}</form>`:
+    n===2?`<p>Bring in sleep, heart rate and workouts through Google Health. You can also log workouts by hand.</p>
+    ${preview?button('Preview next step','data-next','primary'):button('Connect Fitbit','data-fit="open"','primary')}`:
+    `<p>Sharing is off. To share, pick a friend, then choose <b>Share my week</b>. You’ll review the exact numbers before sending anything.</p>
+    <p>If you skipped your nickname, add it in Friends first.</p>
+    ${button('Keep my data private','data-private','primary')}${button(preview?'Finish preview':'Choose a friend','data-circle','guide-link')}`;
+   guide.innerHTML=`<div class="steps" aria-hidden="true">${[1,2,3].map(i=>'<i class="'+(i<=n?'on':'')+'"></i>').join('')}</div>
+     <small>${preview?'Preview · Nothing is saved':'Welcome to Tempo'} · ${n} of 3</small>
+     <h2 id="guideTitle" tabindex="-1">${titles[n]}</h2>${body}
+     ${button(n===3?'Skip':'Skip for now','data-next','guide-link')}`;
+   if(!guide.open)guide.showModal();
+   guide.querySelector('h2').focus({preventScroll:true});guide.scrollTop=0;
+ }
+ guide.addEventListener('submit',async e=>{
+   e.preventDefault();e.stopPropagation();const form=e.target;
+   const name=form.elements.name.value.trim();
+   if(!name){form.querySelector('[role=alert]').textContent='Enter a nickname or skip this step.';return;}
+   if(preview)return draw(2);
+   guide.querySelectorAll('button').forEach(b=>b.disabled=true);
+   try{
+     await circleRequest({action:'create',name});
+     if(guide.open)draw(2);
+   }catch(err){
+     form.querySelector('[role=alert]').textContent=err.message||'Could not save. Try again or skip.';
+     guide.querySelectorAll('button').forEach(b=>b.disabled=false);
+   }
+ });
+ guide.addEventListener('click',e=>{
+   const b=e.target.closest('button');if(!b)return;
+   if(b.hasAttribute('data-next'))step===3?finish():draw(step+1);
+   if(b.hasAttribute('data-private'))finish();
+   if(b.hasAttribute('data-circle'))finish(!preview);
+ });
+ guide.addEventListener('cancel',e=>{e.preventDefault();finish()});
+ draw(step);
 }

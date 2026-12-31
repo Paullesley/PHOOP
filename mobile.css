@@ -303,9 +303,9 @@ body{--bg:#08090f;--card:#151620;--line:#323140;--accent:#c9bcff;background:radi
 nav{background:#201e2ac9}
 nav .plus{background:#f4efff}
 nav button.selected{color:#e0d2ff}
-#nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px repeat(2,minmax(0,1fr));gap:0;justify-items:center}
+#nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;justify-items:center}
 #nav button{width:100%;padding-inline:0;font-size:clamp(10px,2.85vw,12px)}
-#nav .plus{width:44px}
+#nav .plus{width:48px;height:48px;align-self:center}
 .overview+section{overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){
  @keyframes recordWin{from{box-shadow:0 0 0 2px var(--accent)}to{box-shadow:0 0 0 14px transparent}}
@@ -371,7 +371,7 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 #sheet::backdrop{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 #sheet input,#sheet select,#sheet textarea,#workout :is(select,input){border-color:#ffffff16;background-color:#0909138c;border-radius:15px}
 #sheet .sport-head select,#sheet .effort-step input{background:none;border:0}
-#workout .sport-grid button{min-height:80px;border-radius:21px;background:linear-gradient(145deg,#ffffff12,#ffffff04);font-weight:500}
+#workout .sport-grid button{min-height:72px;border-radius:21px;background:linear-gradient(145deg,#ffffff12,#ffffff04);font-weight:500}
 #workout .sport-grid button svg{color:#cdc9ff}
 #workout .sport-grid [aria-pressed=true]{background:radial-gradient(ellipse at 100% 110%,#ffb765,transparent 57%),linear-gradient(135deg,#e23a78,#6f1d49);box-shadow:inset 0 0 14px #ffc7f541;color:white;border-color:#ffffff26}
 #workout .sport-grid [aria-pressed=true] svg{color:white}
@@ -394,10 +394,6 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 .spark{stroke:#8cf4ee;stroke-width:1.9;fill:none;width:48px;stroke-linecap:round;margin-left:auto}
 .spark+b{margin-left:0}
 @media(max-width:374px){.spark{display:none}.spark+b{margin-left:auto}}
-[data-screen=More] #main .card:nth-of-type(2){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;background:transparent;border:none}
-[data-screen=More] #main .card:nth-of-type(2) .listrow{background:radial-gradient(ellipse at 100% 110%,#43448788,transparent 75%),#19192a;flex-direction:column;align-items:start;justify-content:center;padding:16px 12px;border-radius:23px;font-size:14px;min-height:96px;border:1px solid #ffffff09}
-[data-screen=More] #main .card:nth-of-type(2) .listrow:nth-child(odd){background:radial-gradient(ellipse at 100% 110%,#77346688,transparent 75%),#23192a}
-[data-screen=More] #main .card:nth-of-type(2) .listrow svg:last-child,[data-screen=More] #main .card:nth-of-type(2) small:empty{display:none}
 #main .ratings input:checked+span{background:linear-gradient(150deg,#fdc3e8,#b7a1ff);box-shadow:0 0 16px #bd81ed42}
 #main .ratings span{min-height:44px;min-width:40px}
 #main .weekly .bars button{position:relative}
@@ -485,3 +481,114 @@ body[data-screen=Programme] .pair strong,.sharedUpdates .pair strong{max-width:6
 .workStatus{display:block;color:#d1c3ff;font-size:13px;line-height:1.5;margin:8px 0 14px}
 #workNotice:not(:empty){padding:4px 14px;margin:12px 0;background:linear-gradient(112deg,#3b325d,#23243b);border-radius:18px}
 #workNotice .pill{margin:8px 0}
+
+/* Keep scroll areas inside the visible viewport when a keyboard opens. */
+html:has(dialog[open]){overflow:hidden;overscroll-behavior:none}
+body dialog[open]{overscroll-behavior:contain;scroll-padding:62px 0 28px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+body #sheet[open],body #importer[open],body dialog.lift-picker[open]{
+ max-height:calc(var(--visible-height,100dvh) - env(safe-area-inset-top) - 14px);
+ max-width:min(96vw,460px)
+}
+body #sheet[open]:has(#workout){max-width:min(100vw,480px)}
+body dialog[open]>.flex:first-child{position:sticky;top:-18px;margin:-18px -16px 12px;padding:14px 16px 8px;background:#090a13f5;z-index:5;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+body dialog[open]>.flex:first-child h2{font-weight:500;font-size:21px;margin:0}
+body dialog[open]>.flex:first-child button{background:#ffffff0e;min-width:44px;min-height:44px;border-radius:50%}
+body :is(select,input[type=date],input[type=time]),body .habit select,#workout .sport-head select{
+ font-size:16px;min-height:48px;color:#f8f7ff;background-color:#ffffff0a;border:1px solid #ffffff20;border-radius:15px;padding:10px;
+ max-width:100%;min-width:0;box-sizing:border-box;cursor:pointer;text-overflow:ellipsis
+}
+body .habit select,#workout .sport-head select{width:auto;max-width:54%;flex-shrink:0}
+body .habit{gap:10px}
+body :is(input,select,textarea):focus{outline:2px solid #a89aff;outline-offset:1px}
+body input:is([type=date],[type=time]){appearance:auto;-webkit-appearance:auto}
+body input::-webkit-date-and-time-value{min-width:0;text-align:left}
+body select option{background:#11121c;color:#fff}
+@supports (appearance:base-select){
+ body select,body select::picker(select){appearance:base-select}
+ body select::picker(select){background:#11121cf7;border:1px solid #ffffff26;color:white;border-radius:21px;box-shadow:0 16px 48px #000a;padding:6px;max-height:min(48dvh,340px);min-width:min(200px,84vw);max-width:88vw;overscroll-behavior:contain}
+ body select option{border-radius:15px;padding:12px 14px;min-height:48px}
+ body select option:is(:hover,:focus,:checked){background:#9983ff32;color:#ede6ff}
+ body select::picker-icon{color:#cec2ff}
+}
+body #workout #sets .setrow{position:relative}
+body #workout #sets .setrow [name=lift]{width:calc(100% - 50px)}
+body #workout #sets .setrow [data-browse-lifts]{position:absolute;grid-area:auto;right:65px;top:38px;width:44px;height:44px;display:grid;place-items:center;margin:0;color:#c2baff;background:#bba9ff14;border-radius:13px}
+body .lift-picker,#sheet:has(.date-quick){width:min(96vw,460px);padding:18px 16px calc(14px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at top left,#282342,transparent 60%),#080910}
+body .lift-picker[open],body #sheet[open]:has(.date-quick){display:flex;flex-direction:column;overflow:hidden}
+.lift-picker input,.date-quick input{margin:6px 0 9px;min-height:50px;background:#ffffff09;font-size:16px;border-radius:16px}
+.date-quick{display:flex;gap:12px;align-items:center}
+.date-quick label{flex:1;min-width:0}
+.date-quick .pill{margin-top:13px;min-height:46px}
+.choice-list{overflow-y:auto;overscroll-behavior:contain;position:relative;max-height:52dvh;min-height:0;margin-top:8px;scrollbar-width:thin;scrollbar-color:#a7a3d655 transparent;scroll-snap-type:y proximity}
+.choice-list button{display:flex;gap:12px;align-items:center;min-height:52px;width:100%;border-radius:16px;padding:12px 14px;text-align:left;scroll-snap-align:start;overflow-wrap:anywhere}
+.choice-list button span{color:#adaac9;width:38px;font-size:13px}
+.choice-list svg{margin-left:auto;color:#d2c5ff}
+.choice-list button:is([aria-current=date],[aria-pressed=true],:active,:focus-visible){background:linear-gradient(105deg,#a994ff44,#b3a2ff13);color:#eeeaff}
+.lift-picker small,#dayHint{color:var(--soft)}
+@media(hover:hover){.choice-list button:hover{background:#ffffff12}}
+@supports (appearance:base-select){
+ body select,body .habit select,#workout .sport-head select,body #workout #sets .setrow select{
+   display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap;min-width:0
+ }
+ body select::picker-icon{font-size:11px;flex:none}
+ #workout .sport-head select{width:clamp(128px,42vw,184px)}
+ body #workout #sets .setrow select{font-size:16px}
+}
+@media(max-width:360px){
+ #workout>.sport-grid+.two>label{padding:8px}
+ #workout>.sport-grid+.two input{font-size:16px}
+ body #workout #sets .setrow select{font-size:16px;padding:6px}
+}
+.boot{text-align:center;font-size:14px;color:var(--soft);padding:44px 0}
+.boot:before{content:"";display:block;width:156px;height:156px;border-radius:50%;margin:0 auto 30px;background:radial-gradient(closest-side,#05060b 93%,transparent 97%),conic-gradient(#945dff,#ff58b2,#55edff,#945dff);box-shadow:0 0 40px #684cff42}
+body:has(.boot) nav{display:none}
+
+/* Today puts the next action before supporting measurements. */
+body[data-screen=Home]{background:radial-gradient(ellipse 280px 310px at 50% 125px,#1d1735,transparent),#05060b}
+body[data-screen=Home] .summary-link{height:248px;margin:0}
+body[data-screen=Home] .summary-link :is(.plasma,.orbit-art),body[data-screen=Home] .summary-link:before{width:196px;height:196px}
+body[data-screen=Home] .summary-link span{top:56px;font-size:13px}
+body[data-screen=Home] .summary-link b{top:73px;line-height:1.12;font-size:59px;letter-spacing:-.04em}
+body[data-screen=Home] .summary-link strong{top:194px;font-size:22px}
+body[data-screen=Home] .summary-link small{top:222px;font-size:12px;color:#bfbbd4}
+body .card.dayBrief{background:radial-gradient(ellipse at 0 0,#6047b345,transparent 80%),#101020;border:1px solid #b5a3ff36;border-radius:22px;padding:16px 18px;margin:12px 0 20px;gap:5px}
+.dayBrief strong{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:550;font-size:clamp(18px,5vw,21px)}
+.dayBrief strong svg{color:#c0adff}
+.dayBrief small{color:#bbb7ce;font-size:12px}
+.dayBrief span{color:#e3dcff;font-size:14px}
+body .subhead h2{font-size:21px;font-weight:550}
+body .subhead .pill{min-height:44px;font-size:14px}
+body .dial{padding:15px;display:block;border-radius:23px}
+body .dial b{margin:8px 0 3px;font-variant-numeric:tabular-nums;line-height:1.15;font-size:32px}
+.dial b small{font-size:15px;letter-spacing:0;opacity:.8}
+body .dial>svg{bottom:auto;top:46px;right:13px;width:27px}
+.dial em{font-style:normal;font-size:12px;color:#fff;display:block;letter-spacing:-.01em}
+body .dial span{font-size:14px}
+body .dial:first-child{background:radial-gradient(ellipse at 100% 120%,#a16094,transparent 68%),radial-gradient(ellipse at 0 0,#4349af,transparent 90%),#232047}
+body .dial+.dial{background:radial-gradient(ellipse at 100% 115%,#ac5639,transparent 65%),radial-gradient(ellipse at 0 0,#ad2959,transparent 90%),#461433}
+@media(max-width:359px){body .dial{padding:12px 10px}body .dial span{font-size:13px}body .dial>svg{width:21px;right:8px;top:43px}.dial em{font-size:11px}}
+#nav button.plus{gap:0;justify-content:center}
+#nav .plus small{color:inherit;font-size:11px;font-weight:650;line-height:1.1}
+.quickChoices .listrow{min-height:62px;font-size:18px}
+.quickChoices .listrow>svg:first-child{color:#c3b6ff}
+body[data-screen=More] main>h3{color:#d9d3ed;letter-spacing:0;font-size:17px;text-transform:none;font-weight:550;margin:22px 3px 9px}
+body[data-screen=More] main>.card{padding:4px 16px;border-radius:24px}
+body[data-screen=More] .listrow{min-height:52px}
+.advanced,.privacy-options,.updates{padding:14px 0}
+.advanced>summary,.privacy-options>summary,.updates>summary{display:flex;justify-content:space-between;align-items:center;min-height:42px;font-size:16px;cursor:pointer}
+.advanced>summary:after,.privacy-options>summary:after,.updates>summary:after{content:'+';color:var(--accent)}
+:is(.advanced,.privacy-options,.updates)[open]>summary:after{content:'−'}
+body .connect-entry{display:flex;align-items:center;justify-content:center;gap:10px}
+.local-info{color:var(--soft);line-height:1.5}
+body #guide{background:radial-gradient(ellipse 300px 235px at 90% 0,#36235b,transparent),#0c0c16;width:min(94vw,410px);padding:25px 21px calc(16px + env(safe-area-inset-bottom));margin:auto;border:1px solid #ffffff20;border-radius:30px}
+#guide .steps{display:flex;gap:6px;margin-bottom:22px}
+.steps i{height:4px;flex:1;background:#ffffff19;border-radius:4px}
+.steps .on{background:#b6a4ff}
+#guide small{color:#c6bcfc;font-weight:550}
+#guide h2{font-size:30px;letter-spacing:-.04em;line-height:1.1;font-weight:520;margin:12px 0;outline:none}
+#guide p{color:#c7c5da;font-size:15px;line-height:1.5}
+#guide [role=alert]{color:#ffb4be}
+#guide input{margin-top:7px;min-height:54px;font-size:17px}
+#guide .guide-link{width:100%;color:#d1c9ff;min-height:49px;font-size:16px}
+#guide .primary{min-height:52px;margin-top:10px}
+body #workout #sets .setrow input,body #workout #sets .setrow select{min-height:51px;font-size:16px}

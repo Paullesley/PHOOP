@@ -42,7 +42,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await p.locator('[data-draft-status]').innerText(),/Matching/);
  assert.equal(await p.evaluate(()=>current().workouts.length),2);
  assert.equal(await p.evaluate(()=>current().workouts[0].sets[1].kind),'drop');
- await p.click('[data-dismiss]');await p.click('nav [data-tab=Programme]');await p.click('[data-gym=options]');
+ await p.click('[data-dismiss]');await p.click('nav [data-tab=More]');await p.click('main [data-tab=Programme]');await p.click('[data-gym=options]');
  await p.fill('[name=rest]','120');await p.click('#gymOptions .primary');
  await p.evaluate(()=>go('Nutrition'));
  await p.evaluate(()=>document.querySelector('#foodGoals').closest('details').open=true);

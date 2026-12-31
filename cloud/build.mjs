@@ -28,7 +28,7 @@ files['/index.html'] = files['/index.html']
 <button class="primary" data-fit="open">Connect or refresh Fitbit</button>
 <p>You can also log workouts, meals and check-ins without a tracker.</p>
 <button id="personal">Use personal log only</button>
-<p>Already have a Tempo snapshot? Import it here. To keep a copy across devices, go to More → Account sync.</p>`);
+`);
 for(const file of ['tempo.webmanifest','offline.html','offline-workout.js','sw.js'])
   files['/'+file]=readFileSync(new URL(file,import.meta.url),'utf8');
 for(const size of [180,192,512]){
