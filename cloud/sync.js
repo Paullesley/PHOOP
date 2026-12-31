@@ -225,10 +225,12 @@ globalThis.tempoSync=(()=>{
    try{
      if(file.size>5*1024*1024)throw Error('Choose a personal log under 5 MiB.');
      const input=exportedBook(await file.text());
+     // A backup can restore readings, never consent to future collection.
+     delete input.keepHistory;
      const preview=mergeLogs(blank(),personal,input);
      restore={input,original:clone(personal)};
      const count=Object.keys(input.days).length;
-     show('Import personal log','<p>'+count+' dates in this export. New entries will be merged into this device’s log.'+
+     show('Import personal log','<p>'+count+' log dates and '+Object.keys(input.archive||{}).length+' archived health summaries. Only the latest 730 archive dates are retained. Your current archive setting stays unchanged. New entries will be merged into this device’s log.'+
        (on()?' These changes will also sync to your account.':' Sync is off.')+'</p>'+
        (preview.conflicts.length?'<p>Conflicts · '+preview.conflicts.map(c=>esc(c.label)).join(', ')+'</p>'+
        action('Merge and keep current conflicts','keepCurrent','primary')+action('Merge and use imported conflicts','useImport'):

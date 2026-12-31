@@ -63,6 +63,70 @@ function recent(date,n=7){
 }
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const goalPct=r=>finite(r.minutes)?Math.min(100,Math.round(100*r.minutes/book.goal)):null;
+// All windows end on the selected wake date. Unlogged days supply no measurements.
+function performanceDays(log,history,date){
+ const byDate=new Map(history.map(r=>[r.d,r]));
+ return [...new Set([...byDate.keys(),...Object.keys(log.days),...Object.keys(log.archive||{})])].sort()
+ .filter(d=>d<=date).map(d=>{
+  const record=log.days[d]||{},row=byDate.get(d),work=record.workouts||[];
+  const load=work.reduce((n,w)=>n+w.mins*w.effort,0);
+  return {d,age:(Date.parse(date)-Date.parse(d))/86400000,load,work,
+   sleep:finite(row?.minutes)?row.minutes:log.archive?.[d]?.sleep,energy:record.check?.energy,steps:row?.steps??log.archive?.[d]?.steps,
+   pulse:row?.[RHR]??log.archive?.[d]?.pulse,hrv:row?.[NIGHT]??log.archive?.[d]?.hrv,
+   recovery:record.trial?.pair?.score,check:record.check};
+ });
+}
+function periodStats(days,width,offset=0){
+ const list=days.filter(x=>x.age>=offset&&x.age<offset+width);
+ const sessions=list.flatMap(x=>x.work);
+ const total=fn=>sessions.reduce((n,w)=>n+fn(w),0);
+ const lifts=new Map();
+ for(const w of sessions)for(const s of w.sets||[]){
+  if(!s.lift||!(s.kg>0&&s.reps>0)||s.rir==='warmup')continue;
+  const key=s.lift.trim().toLowerCase()+' × '+s.reps;
+  lifts.set(key,Math.max(lifts.get(key)||0,s.kg));
+ }
+ const values=k=>list.map(x=>x[k]).filter(finite);
+ return {sessions:sessions.length,active:list.filter(x=>x.work.length).length,
+  load:total(w=>w.mins*w.effort),minutes:total(w=>w.mins),lifts,
+  sleep:median(values('sleep')),nights:values('sleep').length,
+  recovery:median(values('recovery')),ratings:values('recovery').length,
+  energy:median(values('energy')),steps:median(values('steps')),pulse:median(values('pulse')),hrv:median(values('hrv'))};
+}
+function trainingGuide(days,score,rest){
+ const week=periodStats(days,7),prior=periodStats(days,28,7);
+ const baseline=offset=>[0,1,2,3].every(i=>days.some(x=>x.age>=offset+i*7&&x.age<offset+i*7+7&&x.load>0));
+ const typical=baseline(7)?prior.load/4:null;
+ const recent=days.filter(x=>x.age>0&&x.age<=28&&x.load>0);
+ const ratio=typical&&week.active?week.load/typical:null;
+ const status=rest?'Rest mode':ratio==null?'Building history':ratio>1.2?'Above usual load':ratio<.8?'Below usual load':'Near usual load';
+ const base=median(recent.map(x=>x.load));
+ const yesterday=recent.at(-1);
+ // Today's completed sessions can change progress but never move the target.
+ const heavy=baseline(8)&&periodStats(days,7,1).load>1.2*periodStats(days,28,8).load/4;
+ const factor=(score>=67?1:score>=34?.8:.5)*(heavy?.8:1)*
+  (yesterday?.age===1&&yesterday.load>base*1.25?.85:1);
+ const strain=x=>Math.round(210*(1-Math.exp(-x/420)))/10;
+ const target=!rest&&finite(score)&&recent.length>=4?[strain(base*factor*.8),strain(base*factor*1.1)]:null;
+ return {week,prior,typical,status,target,sessions:recent.length};
+}
+function habitOutcome(days,key,metric){
+ const map=new Map(days.map(x=>[x.age,x])),yes=[],no=[];
+ for(const x of days){
+  const v=map.get(x.age-1)?.[metric],answer=x.check?.[key];
+  if(finite(v)&&['Yes','No'].includes(answer))(answer==='Yes'?yes:no).push(v);
+ }
+ const mean=a=>a.reduce((n,v)=>n+v,0)/a.length;
+ return {yes:yes.length,no:no.length,diff:Math.min(yes.length,no.length)>=5?mean(yes)-mean(no):null};
+}
+function sleepTiming(history,date){
+ const nights=history.filter(h=>h.d<=date&&Date.parse(date)-Date.parse(h.d)<28*86400000)
+  .map(sleepFeatures).filter(Boolean);
+ // Centre around local midnight rather than splitting 23:59 and 00:01.
+ const times=nights.map(x=>x.midpoint>=720?x.midpoint-1440:x.midpoint);
+ const center=median(times),spread=median(times.map(t=>Math.abs(t-center)));
+ return {count:times.length,mid:times.length>=14&&spread<=90?(Math.round(center)+1440)%1440:null,spread};
+}
 function loadScore(date){
  const sessions=entry(date).workouts||[];
  const load=sessions.reduce((sum,w)=>sum+w.mins*w.effort,0);

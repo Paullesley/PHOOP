@@ -26,7 +26,12 @@ const mergeLogs=(()=>{
      conflicts.push({label:path.filter(x=>x!=='days'&&x!=='items').slice(0,2).join(' · '),mine,theirs});
      return preference==='local'?mine:theirs;
    }
-   return {value:walk(base,local,remote,[]),conflicts};
+   let value=walk(base,local,remote,[]);
+   if(value?.archive&&Object.keys(value.archive).length>730){
+     const dates=Object.keys(value.archive).sort().slice(-730);
+     value={...value,archive:Object.fromEntries(dates.map(d=>[d,value.archive[d]]))};
+   }
+   return {value,conflicts};
  }
  return merge;
 })();
@@ -44,12 +49,27 @@ function exportedBook(text) {
  });
  check(object(log)&&object(log.days)&&time(log.wake)&&n(log.goal)&&log.goal>=60&&log.goal<=960);
  if(log.benchmark!==undefined)check(str(log.benchmark));
+ if(log.keepHistory!==undefined)check(typeof log.keepHistory==='boolean');
+ if(log.archive!==undefined){
+  check(object(log.archive)&&Object.keys(log.archive).length<=730);
+  for(const [date,values] of Object.entries(log.archive)){
+   check(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&object(values));
+   for(const [key,value] of Object.entries(values))check(['sleep','steps','pulse','hrv'].includes(key)&&n(value));
+  }
+ }
+ if(log.preferences!==undefined){
+  const p=log.preferences;
+  check(object(p)&&str(p.nickname)&&p.nickname.length<=32&&['Consistency','Strength','Muscle growth'].includes(p.focus));
+  check(Number.isInteger(p.days)&&p.days>=1&&p.days<=7&&Number.isInteger(p.limit)&&p.limit>=15&&p.limit<=180&&(p.reminder===''||time(p.reminder)));
+ }
+ if(log.hiddenPanels!==undefined)check(object(log.hiddenPanels)&&Object.entries(log.hiddenPanels).every(([key,value])=>['brief','vitals','activity','bedtime'].includes(key)&&typeof value==='boolean'));
  if(log.targets!==undefined){
    check(object(log.targets));
    for(const map of Object.values(log.targets))check(object(map)&&[map.primary,map.assist].every(a=>Array.isArray(a)&&a.every(k=>muscleKeys.includes(k))));
  }
  for(const [date,d] of Object.entries(log.days)){
    check(/^\d{4}-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&object(d));
+   if(d.restMode!==undefined)check(typeof d.restMode==='boolean');
    if(d.sleep!==undefined)check(object(d.sleep)&&time(d.sleep.start)&&time(d.sleep.end)&&n(d.sleep.awake));
    if(d.check!==undefined){
      check(object(d.check));
@@ -76,7 +96,7 @@ function exportedBook(text) {
        if(x.uid!==undefined)check(str(x.uid)&&/^[a-z0-9-]{1,64}$/i.test(x.uid)&&!ids.has(x.uid));
        x.uid||='legacy-'+i;
        ids.add(x.uid);
-       if(k==='meals'){check(str(x.food)&&[x.water,x.kcal,x.protein].every(n));continue;}
+       if(k==='meals'){check(str(x.food)&&[x.water,x.kcal,x.protein].every(n)&&(x.barcode===undefined||str(x.barcode)&&/^\d{12,13}$/.test(x.barcode)));continue;}
        check(sports.includes(x.type)&&time(x.time)&&n(x.mins)&&n(x.effort)&&Array.isArray(x.sets)&&(x.km===undefined||n(x.km)));
        for(const t of x.sets)check(object(t)&&str(t.lift)&&n(t.kg)&&n(t.reps)&&(!t.rir||['0','1','2','3','4','warmup'].includes(t.rir)));
      }

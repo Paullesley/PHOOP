@@ -118,10 +118,13 @@ async function run(root,key) {
    await b.click('[data-dismiss]');
    await openSync(b);
    await b.waitForFunction(()=>document.querySelector('#sheet [data-sync-state]')?.textContent!=='Checking…');
-   const log={goal:480,wake:'06:30',days:{'2026-06-20':{meals:[{food:'Toast',kcal:100,protein:2,water:0}]}}};
+   const log={goal:480,wake:'06:30',keepHistory:true,archive:{'2026-06-20':{steps:345}},days:{'2026-06-20':{meals:[{food:'Toast',kcal:100,protein:2,water:0}]}}};
    await b.locator('#restoreLog').setInputFiles({name:'tempo-log.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(log))});
+   await b.waitForSelector('[data-sync=useImport]');
+   assert.match(await b.locator('#sheet').innerText(),/1 archived health/);
    await b.click('[data-sync=useImport]');
    await b.waitForFunction(()=>personal.goal===480&&personal.days['2026-06-20'].meals[0].food==='Toast');
+   assert.ok(await b.evaluate(()=>!personal.keepHistory&&personal.archive['2026-06-20'].steps===345));
    await b.click('[data-dismiss]');
    console.log('Account sync passed: initial upload, restore, offline merge, conflict, encrypted file chunks, isolation and remote erase.');
    await b.click('nav [data-tab=More]');

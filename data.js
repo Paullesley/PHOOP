@@ -92,6 +92,14 @@ function summary(data,d){
   const sleep=get('sleep').sort((a,b)=>Number(!!b.main)-Number(!!a.main)||((b.t-b.start)-(a.t-a.start)))[0];
   const row={d,sleep,minutes:sleep?.v,exercise:get('exercise'),
     conflict:get(RHR).length>1||get(NIGHT).length>1||get('sleep').filter(x=>x.main).length>1};
+  if(sleep?.main===true&&!row.conflict){
+    let last=sleep.t;
+    for(const nap of get('sleep').filter(x=>x.main===false).sort((a,b)=>a.start-b.start)){
+      if(nap.start>=last&&day(nap.start)===d&&nap.v>0&&nap.v<=(nap.t-nap.start)/minute){
+        row.napMinutes=(row.napMinutes||0)+nap.v;last=nap.t;
+      }
+    }
+  }
   if(sleep){
     const points=(data.streams[OX]?.pts||[]).filter(p=>p.t>=sleep.start&&p.t<sleep.t&&Number.isFinite(p.v));
     if(points.length)row.oxygen=points.reduce((a,p)=>a+p.v,0)/points.length;

@@ -89,8 +89,71 @@ function baselineProgress(a,compact=false){
    <small>${detail}</small>`;
  return compact?button(content,'data-tab="Recovery"','card baseline'):`<div class="baseline">${content}</div>`;
 }
+const homePanels={brief:'Morning briefing',vitals:'Vitals and stress',activity:'Activity feed',bedtime:'Bedtime'};
+let reportDays=7,chartMeasure='load';
+function dailyBrief(r,full=false){
+ const estimate=recovery(r),locked=current().trial?.pair?.score;
+ const score=needsRating(r)?null:locked??estimate.score;
+ const g=trainingGuide(performanceDays(book,rows,r.d),score,current().restMode);
+ const logged=loadScore(r.d).score;
+ const title=current().restMode?'Rest day':needsRating(r)?'How do you feel this morning?':
+  !g.target?g.status:logged>g.target[1]?'Above today’s range':logged>=g.target[0]?'In today’s range':
+  score<34?'Keep it light':score<67?'A lighter session':'Your usual pace';
+ const hint=current().restMode?'Training targets paused for this date.':needsRating(r)?'Rate your recovery before viewing a target.':
+  g.target?'Strain range '+g.target.join(' – ')+(logged!=null?' · Logged '+num(logged):''):
+  score==null?'Waiting for a recovery estimate.':'Log four training days to set a range.';
+ const sleep=finite(r.minutes)?duration(r.minutes)+' asleep · '+(r.minutes>=book.goal?'Goal met':duration(book.goal-r.minutes)+' below goal'):'Sleep unavailable';
+ const card=`<button class="card dayBrief" data-tab="${!full&&needsRating(r)&&!current().restMode?'Recovery':'Reports'}"><small>${book.preferences?.nickname?esc(book.preferences.nickname)+' · ':''}Morning briefing · Beta ${arrow}</small><strong>${title}</strong><span>${sleep}</span><span>${hint}</span></button>`;
+ if(!full)return card;
+ return section('Daily guidance · Beta',`<h2>${title}</h2><p>${sleep}</p><p>${hint}</p>`+
+ item('Recovery data',finite(score)?locked!=null?'Saved estimate':'Baseline ready':needsRating(r)?'Rating pending':'Limited')+
+ item('Prior qualifying nights',estimate.count+' / 28')+
+ item('Training days',g.sessions+' / 28')+
+ item('Target history',g.sessions<4?'Learning':g.sessions<10?'Limited':'Established')+
+ '<p>Optional range for a training day, based on typical logged effort × minutes, recovery and recent load. It is experimental. No workout is required.</p>'+
+ (needsRating(r)?link('Morning check','Recovery','data-tab="Recovery"'):'')+
+ button(current().restMode?'End rest mode':'Rest for this date','data-dayrest','pill'))+
+ section('Training status',item('Logged load',g.status)+item('Acute · 7 days',g.week.active?num(g.week.load):'—')+
+ item('Chronic · weekly average',g.typical?num(g.typical):'—')+
+ '<p>Compare the last 7 days with the preceding 4 weeks. Each earlier week needs a workout. Above or below usual means a difference over 20%. Missing logs can lower totals.</p>');
+}
+function reportChart(days){
+ const measures={load:'Load',sleep:'Sleep',steps:'Steps',energy:'Energy'};
+ const span=Math.ceil(reportDays/10);
+ const bins=[];
+ for(let i=0;i<reportDays;i+=span){
+  const a=periodStats(days,Math.min(span,reportDays-i),i);
+  bins.unshift({i,value:chartMeasure==='load'&&!a.active?null:a[chartMeasure]});
+ }
+ const max=Math.max(1,...bins.map(x=>x.value||0)),date=todayRow().d;
+ const tabs=Object.entries(measures).map(([k,v])=>button(v,`data-measure="${k}" aria-pressed="${chartMeasure===k}"`)).join('');
+ const bars=bins.map(({i,value})=>{
+  const d=shortDate(dateBefore(date,i)),label=d+' · '+(chartMeasure==='sleep'?duration(value):num(value));
+  return `<button data-inspect aria-label="${label}" style="--bar:${finite(value)?100*value/max:0}%"></button>`;
+ }).join('');
+ return `<section class="card performance"><div class="periods">${tabs}</div><p>${chartMeasure==='load'?'Total logged load':'Median '+measures[chartMeasure].toLowerCase()} · ${span===1?'Daily':'Up to '+span+' days per bar, ending on the date shown'}</p><div class="historyBars">${bars}</div><div class="flex"><small>${shortDate(dateBefore(date,reportDays-1))}</small><small>${shortDate(date)}</small></div><output aria-live="polite">${bins.filter(b=>finite(b.value)).length} / ${bins.length} periods recorded · Tap to inspect</output></section>`;
+}
+function reports(r){
+ const days=performanceDays(book,rows,r.d),a=periodStats(days,reportDays),b=periodStats(days,reportDays,reportDays);
+ const compare=(name,x,y,fmt=num)=>item(name,fmt(x)+' / '+fmt(y));
+ const lifts=[...a.lifts].filter(([key])=>b.lifts.has(key)).map(([key,v])=>compare(esc(key),v,b.lifts.get(key)));
+ const timing=sleepTiming(rows,r.d),m=timing.mid;
+ const time=m==null?'—':pad(Math.floor(m/60))+':'+pad(m%60);
+ const rhythm=m==null?'Learning':m<180?'Earlier':m<300?'Middle':'Later';
+ return dailyBrief(r,true)+section('Next steps',link('Training programme','Strength','data-tab="Programme"')+link('Coverage and accuracy','Health','data-tab="Coverage"'))+`<h3>Performance report</h3><div class="periods">${[7,30,90,365].map(n=>button(n===365?'1Y':n+'D',`data-period="${n}" aria-pressed="${n===reportDays}"`)).join('')}</div>`+
+ reportChart(days)+section('Current / previous '+reportDays+' days',
+ compare('Workouts',a.sessions||null,b.sessions||null)+compare('Training time',a.minutes||null,b.minutes||null,duration)+
+ compare('Session load',a.load||null,b.load||null)+compare('Median sleep',a.sleep,b.sleep,duration)+compare('Nights',a.nights,b.nights)+
+ compare('Resting HR · bpm',a.pulse,b.pulse)+compare('HRV · ms',a.hrv,b.hrv)+
+ compare('Median recovery',a.recovery,b.recovery)+compare('Saved scores',a.ratings,b.ratings)+
+ '<p>Rolling periods ending on the selected date. Dashes mean no records. Only saved morning scores count. Tracker history may cover less than the selected period.</p>')+
+ section('Strength progression',lifts.join('')||'<p>Repeat a lift at the same reps in both periods to compare your heaviest working sets in kg.</p>')+
+ section('Sleep timing · Beta',item('Typical midpoint',time)+item('Timing tendency',rhythm)+item('Recorded nights',timing.count+' / 28')+
+ '<p>Rough chronotype estimate from 14 or more consistent tracker nights. Before 03:00 is earlier, from 05:00 later. Alarms, shifts and travel can change this pattern.</p>')+
+ discoveries(r)+section('Explore',link('Habit insights','Journal','data-tab="Insights"')+link('Daily readings','chart','data-tab="Trends"'));
+}
 function home(r){
- const estimate=recovery(r);
+ const estimate=recovery(r),hide=book.hiddenPanels||{};
  const rec=needsRating(r)?null:(current().trial?.pair?.score??estimate.score),load=loadScore(r.d),stress=current().check?.stress;
  const building=!data.sample&&!data.manual&&!current().trial?.pair&&(estimate.count<MIN_NIGHTS||estimate.recentCount<MIN_RECENT);
  const seen=vitals.filter(id=>finite(r[id])).length;
@@ -99,20 +162,25 @@ function home(r){
  const stressText=['','Very low','Low','Moderate','High','Very high'][stress]||'Log now';
  const gauge=`<svg viewBox="0 0 52 32" width="48" fill="none"><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="#43515e" stroke-width="5" stroke-dasharray="18 2"/><path d="M4 27a22 22 0 0 1 44 0" pathLength="100" stroke="${stress>3?'#fbbb67':'#c8b1ff'}" stroke-width="5" stroke-dasharray="${('18 2 ').repeat(stress||0)}0 100"/><path d="M26 27v-13" stroke="white" stroke-linecap="round" stroke-width="2.6" transform="rotate(${(stress||0)*36-90} 26 27)"/></svg>`;
  return `${tempoAccount&&!data.sample&&(data.manual||data.fitbit)?'<div id="fitHome"></div>':''}
+ <div id="personalNotice">${personalNotice(r)}</div>
  ${reviewQueue(r)}
  <button class="summary-link" data-tab="Recovery">${orbitArt}
  <span>${icon('Recovery',18)} Recovery ${arrow}</span><b>${rec??'—'}</b>
  <strong>${status}</strong><small>${data.sample?'Sample · ':''}Experimental score</small></button>
  <div class="dials">${dial('Sleep',goalPct(r),'#c5b4ff')}${dial('Strain',load.score,'#ffad80')}</div>
  ${building?baselineProgress(estimate,true):''}
- <div class="monitors">
+ ${hide.brief?'':dailyBrief(r)}
+ ${hide.vitals?'':`<div class="monitors">
  ${button(`<span>Vitals ${arrow}</span><div><strong>${seen}<small> / 5</small></strong><i class="healthicon">${icon('Health',26)}</i></div><small>Metrics recorded</small>`,'data-tab="Health"','panel')}
  ${button(`<span>Stress ${arrow}</span><div><strong>${stressText}</strong>${stress?gauge:icon('add')}</div><small>${stress?'Self-rated · '+stress+'/5':'Daily check-in'}</small>`,'data-tab="Journal"','panel')}
  </div>
- <div class="subhead"><h2>Activity</h2>${button(icon('add',16)+' Log','data-work="new"','pill')}</div>
+ `}
+ ${hide.activity?'':`<div class="subhead"><h2>Activity</h2>${button(icon('add',16)+' Log','data-work="new"','pill')}</div>
  <section class="card feed">${activities(r)}${link('Energy & nutrition','fork','data-tab="Nutrition"',finite(r.activeKcal)?num(r.activeKcal)+' active kcal':'')}</section>
- <button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
- <div class="times"><div>${icon('Sleep',19)}<b>${plan(sleepPlan(r.d,rows,book).target)}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>
+ `}
+ ${hide.bedtime?'':`<button class="card bedtime" data-open="plan"><div class="flex"><span>Tonight’s sleep</span>${arrow}</div>
+ <div class="times"><div>${icon('Sleep',19)}<b>${plan(sleepPlan(r.d,rows,book).target)}</b><small>Bedtime</small></div><div class="dash"></div><div>${icon('sun',19)}<b>${book.wake}</b><small>Wake-up</small></div></div></button>`}
+ <section class="card">${link("Reports","chart",'data-tab="Reports"')}${link("Customise home","Home","data-customise")}</section>
 `;
 }
 function health(r){
@@ -146,6 +214,7 @@ function sleepPlanner(r){
  return `<section class="card nightPlan">
  <div class="flex"><h2>${r.d===day(Date.now())?'Tonight':'Next night'} · Beta</h2><strong>${duration(p.target)}</strong></div>
  ${item('Planned window',plan(p.target)+' – '+book.wake)}
+ ${p.nap?item('Tracker nap',duration(p.nap))+'<p>Today’s nap offsets '+duration(p.napCredit)+' of the shortfall for tonight’s extra time only.</p>':''}
  ${item('Sleep debt · '+p.nights+'/7 nights',duration(p.debt))}
  ${item('Interruptions',b?b.count+' · '+duration(b.minutes)+' awake':'—')}
  <details><summary>Plan breakdown</summary>
@@ -228,7 +297,7 @@ function validationView(){
      (field==='rating'?item('Tempo high when you felt low',stats.misses+' of '+stats.low)+(paired?item('WHOOP high when you felt low',stats.whoopMisses+' of '+stats.low):''):''));
    return section(label,numbers(all)+`<h3>Same days with WHOOP</h3>`+(both.n?numbers(both,true):'<p>No paired WHOOP scores yet.</p>'));
  }
- return section('Tempo R2 · all dates',item('Morning ratings',rated)+item('Matched to a score',list.length)+
+ return sleepValidation(list)+section('Tempo R2 · all dates',item('Morning ratings',rated)+item('Matched to a score',list.length)+
   '<p>If you felt better on one day than another, which score ranked those days correctly? Equal ratings are excluded. Tied scores count half. Chance is about 50%. This measures ordering, not percent accuracy.</p>'+
   '<p>“High when you felt low” counts scores of 67 or above on days you rated 1 or 2 out of 5. Small samples can mislead. Look for repeatable differences across weeks.</p>')+
   report('Morning readiness','rating')+
@@ -289,12 +358,19 @@ function journal(r){
  <button class="primary">Save check-in</button></form>`+section('Daily log',link('Nutrition','fork','data-tab="Nutrition"',num(mealTotal('protein'))+' g protein')+link('Habit insights','chart','data-tab="Insights"'));
 }
 function insights(r){
- return '<p>Compare the following day’s energy on a 1–5 scale, grouped by what you logged the day before. At least three examples per group are needed. Associations do not establish cause.</p>'+Object.entries(habits).map(([key,name])=>{
-  const {Yes,No}=habitGroups(key,r.d);
-  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
-  const enough=Yes.length>=3&&No.length>=3;
-  return section(name,item('Yes · '+Yes.length+' days',enough?num(avg(Yes))+' / 5':'—')+item('No · '+No.length+' days',enough?num(avg(No))+' / 5':'—')+(enough?'':'<p>Keep logging this habit and next-day energy.</p>'));
- }).join('');
+ const days=performanceDays(book,rows,r.d);
+ const outcome=(key,metric,name,unit)=>{
+  const {yes,no,diff}=habitOutcome(days,key,metric);
+  return item(name+' · '+yes+' yes / '+no+' no',diff==null?'—':(diff>0?'+':'')+num(diff)+unit);
+ };
+ return '<p>Next-day averages after Yes minus after No. Five matched days per group are required for each outcome. These patterns do not prove cause.</p>'+
+  Object.entries(habits).map(([key,name])=>{
+   const {Yes,No}=habitGroups(key,r.d);
+   const avg=a=>num(a.reduce((x,y)=>x+y,0)/a.length);
+   return section(name,outcome(key,'sleep','Sleep',' min')+outcome(key,'energy','Energy',' / 5')+
+    outcome(key,'recovery','Saved recovery',' pts')+
+    (Math.min(Yes.length,No.length)>=5?'<p>Energy after Yes: '+avg(Yes)+' / 5. After No: '+avg(No)+' / 5.</p>':''));
+  }).join('');
 }
 function nutrition(){
  const r=todayRow(),e=energyReport(book,r.d),log=current().energyLog||{};
@@ -315,12 +391,13 @@ function nutrition(){
  return panel+section('Daily totals',item('Food energy',num(mealTotal('kcal'))+' kcal')+item('Protein',num(mealTotal('protein'))+' g')+item('Water',num(mealTotal('water'))+' ml'))+section('Meals & drinks',(current().meals||[]).map((m,i)=>link(esc(m.food),'fork','data-meal="'+i+'"',num(m.kcal)+' kcal')).join('')+link('Add meal or drink','add','data-meal="new"'));
 }
 function more(){
- return section('My data',(tempoAccount?'<button class="listrow" data-fit="open"><span>Fitbit</span><small data-fit-status>Connect</small></button><button class="listrow" data-sync="open"><span>Account sync</span><small data-sync-state>Checking…</small></button>':'')+link('Journal','Journal','data-tab="Journal"')+link('Data source','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+link('Data lab','Health','data-tab="Data lab"')+link('Trends','chart','data-tab="Trends"'))+
+ return section('Personal plan',link('My setup','Home','data-tab="Setup"')+link('Data coverage','Health','data-tab="Coverage"')+link('Training programme','Strength','data-tab="Programme"')+link('Reports','chart','data-tab="Reports"')+link('Customise home','Home','data-customise')+link('Rest mode','Sleep','data-dayrest',current().restMode?'On':'Off'))+
+ section('My data',(tempoAccount?'<button class="listrow" data-fit="open"><span>Fitbit</span><small data-fit-status>Connect</small></button><button class="listrow" data-sync="open"><span>Account sync</span><small data-sync-state>Checking…</small></button>':'')+link('Journal','Journal','data-tab="Journal"')+link('Data source','import','data-open="source"',data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported')+link('Data lab','Health','data-tab="Data lab"')+link('Trends','chart','data-tab="Trends"'))+
  section('Daily tools',muscleLink()+link('Sleep schedule','Sleep','data-open="plan"')+link('Training history','Strength','data-tab="Training"')+link('Nutrition','fork','data-tab="Nutrition"')+link('Habit insights','chart','data-tab="Insights"'))+
  (tempoAccount?section('Account',`<p>Your Friends profile and shared weeks follow your sign-in. Use your own browser profile on this device.</p>${globalThis.tempoKeyReminder?.()||''}${tempoAccount==='owner'?'<button class="listrow" data-group="list">Manage group</button>':''}<button class="listrow" data-group="logout">Sign out</button>`):'')+
  section('Privacy',`<p>${tempoAccount?'Manage encrypted backups and saved Fitbit files in Account sync. Clearing this device does not delete your cloud copy.':'Personal entries stay in this browser until you clear them. Snapshots are held in memory only. Clearing browser data can remove your log.'} Exports are unencrypted.</p>${data.sample?link('Start personal log','Journal','data-open="personal"'):link('Export personal log','import','data-open="export"')+link('Clear personal log','close','data-open="clear"')}`);
 }
-const views={Friends:friendsPage,Muscles:muscleView,Validation:validationView,Home:home,Health:health,Sleep:sleepView,Recovery:recoveryView,Strain:strainView,Journal:journal,Training:training,Nutrition:nutrition,Insights:insights,More:more,Trends:trends,'Data lab':lab};
+const views={Coverage:coveragePage,Setup:welcomeView,Programme:programme,Reports:reports,Friends:friendsPage,Muscles:muscleView,Validation:validationView,Home:home,Health:health,Sleep:sleepView,Recovery:recoveryView,Strain:strainView,Journal:journal,Training:training,Nutrition:nutrition,Insights:insights,More:more,Trends:trends,'Data lab':lab};
 let back=[];
 function render(){
  document.body.dataset.screen=tab;
@@ -329,7 +406,7 @@ function render(){
  el('top').innerHTML=`${head}<div class="daynav">${button(icon('left',17),'data-move="-1" aria-label="Previous date" '+(pos===0?'disabled':''))}
  ${button(date,'data-open="dates"','date')}${button(icon('chevron',17),'data-move="1" aria-label="Next date" '+(pos===rows.length-1?'disabled':''))}</div>
  <button id="mode" data-open="source" class="${data.sample?'':'real'}">${data.sample?'Sample':data.manual?'Personal':data.fitbit?'Fitbit':'Imported'}</button>`;
- const active=['Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
+ const active=['Coverage','Setup','Programme','Reports','Journal','Trends','Data lab','Training','Nutrition','Insights','Muscles'].includes(tab)?'More':['Sleep','Recovery','Strain'].includes(tab)?'Home':tab;
  el('nav').innerHTML=['Home','Health','add','Friends','More'].map(n=>n==='add'?button(icon('add',25),'data-open="add" aria-label="Quick add"','plus'):button(icon(n,22)+n,`data-tab="${n}" aria-pressed="${n===active}"`,n===active?'selected':'')).join('');
  if(tab==='Friends')el('top').querySelector('.daynav').innerHTML='<span class="socialheading">Tempo</span>';
  else resetFriendView();
@@ -479,6 +556,7 @@ function updateVolume(){
 function meal(id){
  const m=current().meals?.[id]||{food:'',kcal:0,protein:0,water:0};
  show('Meal or drink',sampleNote()+`<form id="meal" data-index="${id}">
+ ${foodTools(m)}
  ${field('food','Name',m.food,'maxlength="70" required pattern=".*\\S.*"')}
  ${qty('kcal','Energy (kcal)',m.kcal)}${qty('protein','Protein (g)',m.protein,1000,0,.1)}${qty('water','Water (ml)',m.water)}
  ${submit('Save entry',id!=='new')}</form>`);
@@ -525,6 +603,14 @@ document.addEventListener('submit',e=>{
  e.preventDefault();
  const f=e.target,v=new FormData(f),x=Object.fromEntries(v);
  if(f.dataset.social)return;
+ if(f.id==='memberPlan'){
+  book.preferences={nickname:x.nickname.trim(),focus:x.focus,days:+x.days,limit:+x.limit,reminder:x.reminder};
+  save();sheet.close();render();return;
+ }
+ if(f.id==='dashboardPrefs'){
+  book.hiddenPanels=Object.fromEntries(Object.keys(homePanels).map(k=>[k,!v.has(k)]));
+  save();sheet.close();go('Home');return;
+ }
  if(f.id==='detected')return saveDetected(f,false);
  if(['assign','mcheck'].includes(f.id))return saveMuscleForm(f,x);
  if(['morning','whoop','benchmark'].includes(f.id))return trialSubmit(f.id,x);
@@ -552,7 +638,7 @@ document.addEventListener('submit',e=>{
    if(f.dataset.index==='new')sessionReceipt(saved);
    return;
  }else if(f.id==='meal'){
-   updateList('meals',f.dataset.index,{food:x.food.trim(),kcal:+x.kcal,protein:+x.protein,water:+x.water});
+   updateList('meals',f.dataset.index,{food:x.food.trim(),...(x.barcode?{barcode:x.barcode}:{}),kcal:+x.kcal,protein:+x.protein,water:+x.water});
  }
  finishEdit();
  if(f.id==='meal'&&tab!=='Nutrition')go('Nutrition');
@@ -568,6 +654,18 @@ document.addEventListener('click',e=>{
  if(!b)return;
  const a=b.dataset;
  if(a.hideReceipt!==undefined){b.closest('.receipt').remove();return;}
+ if(a.pilot){pilotAction(a.pilot);return;}
+ if(a.customise!==undefined){
+  show('Customise home',sampleNote()+'<form id="dashboardPrefs">'+Object.entries(homePanels).map(([k,name])=>
+   `<label class="habit">${name}<input type="checkbox" name="${k}" ${book.hiddenPanels?.[k]?'':'checked'}></label>`).join('')+submit('Save layout')+'</form>');return;
+ }
+ if(a.dayrest!==undefined){writeDay({restMode:!current().restMode});render();return;}
+ if(a.inspect!==undefined){b.closest('.performance').querySelector('output').textContent=b.getAttribute('aria-label');return;}
+ if(a.period||a.measure){
+  if(a.period)reportDays=Number(a.period);
+  if(a.measure)chartMeasure=a.measure;
+  render();el('main').querySelector(a.period?'[data-period][aria-pressed=true]':'[data-measure][aria-pressed=true]').focus({preventScroll:true});return;
+ }
  if(a.rest!==undefined){restTimer(b);return;}
  if(a.sport){
    el('workout').elements.type.value=a.sport;
@@ -675,6 +773,12 @@ el('file').onchange=async e=>{
 let startPersonal=!!tempoAccount;
 try{startPersonal=tempoAccount?localStorage.getItem(modeKey)!=='sample':localStorage.getItem(modeKey)==='personal';}catch{}
 setData(startPersonal?personalView():samples());
+function updateNotice(){
+ const slot=el('personalNotice');
+ if(slot&&!document.hidden&&!sheet.open&&book.preferences?.reminder)slot.innerHTML=personalNotice(todayRow());
+}
+setInterval(updateNotice,60000);
+document.addEventListener('visibilitychange',updateNotice);
 
 const sportGlyphs={
  Running:paths.cardio,

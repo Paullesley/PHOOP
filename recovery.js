@@ -53,8 +53,10 @@ function sleepPlan(date,history,log){
  const usual=rates.length>=7?median(rates):null;
  const training=typical?Math.round(20*clamp(load/typical-1,0,1)):0;
  const interruption=breaks&&usual!=null?Math.round(10*clamp(breaks.rate-usual,0,1)):0;
- const catchUp=Math.min(30,Math.round((debt||0)/4));
- return {debt,nights:week.size,breaks,usual,typical,load,training,interruption,catchUp,
+ const nap=history.find(r=>r.d===date)?.napMinutes||0;
+ const napCredit=Math.min(nap,debt||0);
+ const catchUp=Math.min(30,Math.round(((debt||0)-napCredit)/4));
+ return {debt,nights:week.size,breaks,usual,typical,load,training,interruption,catchUp,nap,napCredit,
   target:goal+catchUp+training+interruption};
 }
 // S1 is an experimental index, not a fitted prediction of sleep quality.
@@ -141,7 +143,11 @@ function pairToday(){
  if(data.sample||data.manual)return;
  const row=rows.find(x=>x.d===day(Date.now()));
  const trial=row&&entry(row.d).trial;
- if(trial&&lockPair(trial,row,recovery(row),data.captured,Date.now()))save();
+ if(trial&&lockPair(trial,row,recovery(row),data.captured,Date.now())){
+  const s1=sleepQuality(row,rows,book.goal).score;
+  if(finite(s1))trial.pair.sleepS1=s1;
+  save();
+ }
 }
 function trialRows(log){
  return Object.entries(log.days).filter(([d,x])=>x.trial?.version===REC_VERSION&&x.trial.pair&&!x.trial.skip)

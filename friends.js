@@ -151,7 +151,7 @@ function friendsPage(){
  ${socialButton(icon('add',17)+' Add friend','inviteMenu')}</div>`+
  `<div class="circle-tabs">${['Circle','Compete','Awards'].map(k=>socialButton(k,'circleTab',k,k===circleTab?'chosen':'')).join('')}</div>`+
  (circleTab==='Awards'?cabinet():circleTab==='Compete'?league(state.friends):
- circleHighlights(state.friends)+
+ circleHighlights(state.friends)+sharedUpdates(state.friends)+
  `<div class="flex"><h2 class="circle-title">My circle</h2>${socialButton('Refresh','view','','ftext')}</div>`+
  (state.friends.map(friendCard).join('')||'<section class="card"><h2>Start your group</h2><p>Create an invite or enter a friend’s code. You both choose what to share after approval.</p></section>')+
  (state.incoming.length?section('Requests',state.incoming.map(f=>request(f,true)).join('')):'')+
@@ -363,24 +363,30 @@ globalThis.tempoAutoShare=(()=>{
  }
  async function run(reason=''){
    if(!onlineFriends||!tempoAccount||!data||data.sample||autoBusy||autoAuthStop||document.hidden)return;
+   const source=data;
+   const staleSource=()=>source!==data||data.sample||autoAuthStop||globalThis.tempoFit?.isHistory?.();
+   if(staleSource())return;
    if(autoProfile===false&&reason!=='open'&&Date.now()-autoCheckedAt<900000)return;
    autoBusy=true;
    try{
      if(autoSnapshot===undefined||Date.now()-autoCheckedAt>=(reason==='reopen'?30000:900000)){
        const snap=await postFriends({action:'view'});
-       if(autoAuthStop)return;
+       if(staleSource())return;
        if(snap!==undefined){
          autoSnapshot=snap;autoProfile=!!snap;autoCheckedAt=Date.now();
        }
      }
      const enabled=(autoSnapshot?.friends||[]).filter(f=>f.auto);
      if(!enabled.length)return;
-     const waitingForFitbit=!data.fitbit&&globalThis.tempoFit?.isSyncing?.();
+     if(globalThis.tempoFit?.isSyncing?.()){
+       if(reason==='edit')autoPendingReason='edit';
+       return;
+     }
      const week=weekForSharing();
      const memo=readAutoMemo();
      let memoDirty=false;
      for(const f of enabled){
-       if(waitingForFitbit&&f.auto.fields.some(k=>k==='steps'||k==='sleep'))continue;
+       if(staleSource())return;
        const packet=onlySelected(week,f.auto.fields);
        if(!packet.some(r=>Object.keys(r).length>1))continue;
        const localKey=JSON.stringify({fields:f.auto.fields,packet});
@@ -397,7 +403,7 @@ globalThis.tempoAutoShare=(()=>{
          continue;
        }
        const next=await postFriends({action:'autoSync',target:f.id,packet});
-       if(autoAuthStop)return;
+       if(staleSource())return;
        if(next){
          memo[f.id]=localKey;memoDirty=true;
          autoSnapshot=next;autoCheckedAt=Date.now();
@@ -466,7 +472,11 @@ function circleHighlights(friends){
 }
 function cabinet(){
  const n=activeCount(summariesForSharing());
- return `<section class="card trophy-case"><small>Last 7 days</small><h2>${n} active days</h2><div>${awardLevels.map((v,i)=>`<div>${badge(v,n<v)}<b>${awardNames[i]}</b><small>${v} day${v===1?'':'s'} · ${v<=n?'Earned':'Locked'}</small></div>`).join('')}</div><p>One workout day earns one point. These medals reflect your rolling week.</p></section>`;
+ const month=summariesForSharing(30),active=activeCount(month);
+ const milestones=[[active,12,'Active days'],[scoreFor(month,'minutes'),600,'Training minutes'],[scoreFor(month,'steps'),200000,'Steps']];
+ const personalAwards='<section class="card"><h2>30-day milestones</h2>'+milestones.map(([value,goal,name])=>
+  '<div class="milestone">'+badge(7,value==null||value<goal)+'<div><strong>'+name+'</strong><p>'+num(value)+' / '+num(goal)+(value>=goal?' · Earned':'')+'</p></div></div>').join('')+'<small>Private · Rolling 30 days of available records</small></section>';
+ return `<section class="card trophy-case"><small>Last 7 days</small><h2>${n} active days</h2><div>${awardLevels.map((v,i)=>`<div>${badge(v,n<v)}<b>${awardNames[i]}</b><small>${v} day${v===1?'':'s'} · ${v<=n?'Earned':'Locked'}</small></div>`).join('')}</div><p>One workout day earns one point. These medals reflect your rolling week.</p></section>`+personalAwards;
 }
 function scoreFor(days,key){
  const values=dailyValues(days,key);
@@ -505,7 +515,10 @@ function friendOverview(f){
 }
 function league(friends){
  const rows=[{name:'You',days:summariesForSharing()},...friends.map(f=>({name:f.name,days:thisWeek(circleRows(f))}))].map(x=>({...x,value:scoreFor(x.days,rankBy)})).filter(x=>x.value!=null).sort((a,b)=>b.value-a.value);
- return `<section class="card standings"><h2>Last 7 days</h2><div class="fchips">${Object.keys(contestLabels).map(k=>socialButton(contestLabels[k],'rank',k,k===rankBy?'active':'')).join('')}</div>
+ const goal={sessions:3,minutes:150,steps:50000}[rankBy];
+ const total=rows.reduce((n,r)=>n+r.value,0),target=goal*rows.length;
+ const team=rows.length>1?`<section class="card"><h2>Circle goal · 7 days</h2><p>${num(total)} / ${num(target)} ${contestLabels[rankBy].toLowerCase()} · ${total>=target?'Goal reached':num(target-total)+' to go'}</p><progress style="width:100%" aria-label="Circle goal" value="${Math.min(total,target)}" max="${target}"></progress><p>${rows.length} visible participants × ${num(goal)}. Calculated for your view only.</p></section>`:'';
+ return team+`<section class="card standings"><h2>Last 7 days</h2><div class="fchips">${Object.keys(contestLabels).map(k=>socialButton(contestLabels[k],'rank',k,k===rankBy?'active':'')).join('')}</div>
  ${rows.map(r=>`<div class="ranking"><small>${rows.findIndex(x=>x.value===r.value)+1}</small><b>${esc(r.name)}</b><strong>${num(r.value)}</strong></div>`).join('')||'<p>No shared results yet.</p>'}
  <small>Only available days count. Friends may see different results.</small></section><h2 class="circle-title">Challenges</h2>
  ${friends.map(challengePanel).join('')||'<p>Add a friend to start a challenge.</p>'}`;

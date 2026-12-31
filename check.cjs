@@ -17,6 +17,22 @@ const path=require('node:path'),assert=require('node:assert/strict');
    await fits();
    assert.doesNotMatch(await page.locator('#importer').textContent(),/capture\.py|LOCALAPPDATA|Google Cloud/);
    if(process.env.PREVIEW_DIR&&width>320)await page.screenshot({path:path.join(process.env.PREVIEW_DIR,'tempo'+width+'.png'),fullPage:false});
+   await page.click('.dayBrief');await fits();
+   for(const n of [30,90,365,7]){
+    await page.click('[data-period="'+n+'"]');
+    await page.click('[data-inspect]');
+    await fits();
+   }
+   await page.click('[data-dayrest]');
+   assert.match(await page.locator('main').innerText(),/Training targets paused/);
+   await page.click('[data-dayrest]');
+   await page.click('nav [data-tab="Home"]');
+   for(const hidden of [true,false]){
+    await page.click('[data-customise]');
+    await page.click('#dashboardPrefs [name="brief"]');
+    await page.click('#dashboardPrefs .primary');
+    assert.equal(await page.locator('.dayBrief').count(),hidden?0:1);
+   }
    await page.click('nav [data-tab="Friends"]');await fits();
    assert.equal(await page.locator('.friendcard').count(),2);
    await page.click('[data-social-action="accept"]');

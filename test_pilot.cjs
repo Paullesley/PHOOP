@@ -1,0 +1,40 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const mergeLogs=require('./cloud/merge.js');
+const archive=start=>Object.fromEntries(Array.from({length:730},(_,i)=>[new Date((start+i)*86400000).toISOString().slice(0,10),{steps:i+start}]));
+const merged=mergeLogs({}, {archive:archive(0)},{archive:archive(1)});
+assert.equal(merged.conflicts.length,0);
+assert.deepEqual(Object.keys(merged.value.archive),Object.keys(archive(1)));
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH});try{
+for(const width of [390,320]){
+ const p=await b.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});p.setDefaultTimeout(3000);
+ await p.clock.setFixedTime(new Date(2026,11,28,8));
+ await p.goto(require('url').pathToFileURL(require('path').resolve('index.html')).href);
+ const result=await p.evaluate(async()=>{
+  const one=blank(),two=blank(),d='2026-12-28',source={fitbit:true,captured:Date.now()};
+  const sample=[{d,steps:1250,[NIGHT]:37,sleep:{main:true},minutes:400}];
+  collectHistory(one,sample,source);
+  const disabled=!one.archive;
+  one.keepHistory=true;
+  collectHistory(one,sample,source);collectHistory(one,[{d,steps:2000}],source);
+  collectHistory(one,[{d,steps:5000}],{...source,sample:true});
+  const s=performanceDays(one,[],d)[0];
+  const canvas=document.createElement('canvas');canvas.width=460;canvas.height=160;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,460,160);ctx.fillStyle='black';
+  const bits='101'+'0001101'+'0100111'+'0101111'+'0111101'+'0001001'+'0110011'+'01010'+'1000010'.repeat(3)+'1110100'+'1000010'+'1100110'+'101';
+  [...bits].forEach((x,i)=>{if(x==='1')ctx.fillRect(40+i*4,0,4,160)});
+  const code=await photoCode(await new Promise(done=>canvas.toBlob(done)));
+  return [disabled,s.steps,s.hrv,s.sleep,performanceDays(two,[],d).length,code];
+ });
+ assert.deepEqual(result,[true,2000,37,400,0,'4006381333931']);
+ const snap=async name=>{if(process.env.PILOT_SHOTS)await p.screenshot({path:'pilot-'+name+width+'.png'});assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)};
+ const more=()=>p.click('nav [data-tab=More]');
+ await more();await snap('more');await p.click('[data-tab=Setup]');await snap('welcome');await p.click('[data-pilot=setup]');
+ await p.fill('[name=nickname]','Test');await p.selectOption('[name=focus]','Strength');await p.fill('[name=reminder]','08:00');await snap('setup');await p.click('#memberPlan .primary');
+ await p.click('[data-tab=Programme]');await snap('gym');await p.click('[data-pilot=draft]');await snap('draft');await p.click('[data-dismiss]');
+ await more();await p.click('[data-tab=Coverage]');await snap('coverage');
+ await more();await p.click('[data-tab=Nutrition]');await p.click('[data-meal=new]');await p.click('.foodTools summary');await p.fill('[name=barcode]','4006381333931');await p.fill('[name=food]','Test serving');await p.click('#meal .primary');
+ await p.click('[data-meal=new]');await p.click('.foodTools summary');await p.fill('[name=barcode]','4006381333931');await p.click('[data-pilot=lookup]');assert.equal(await p.inputValue('[name=food]'),'Test serving');await snap('food');await p.click('[data-dismiss]');
+ await p.click('nav [data-tab=Friends]');await p.click('.sharedUpdates summary');await snap('social');
+ assert.deepEqual(errors,[]);await p.close();
+}}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

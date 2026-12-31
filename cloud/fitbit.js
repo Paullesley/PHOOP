@@ -121,7 +121,9 @@ globalThis.tempoFit=(()=>{
    return points;
  }
  function apply(){
-   if(!waiting||sheet.open||modal.open||tab==='Journal'||tab==='Friends'||document.querySelector('main form:focus-within'))return;
+   if(!waiting)return;
+   if(data.sample){waiting=null;return;}
+   if(sheet.open||modal.open||tab==='Journal'||tab==='Friends'||document.querySelector('main form:focus-within'))return;
    const {next,through,history}=waiting;
    waiting=null;
    if(!history&&(data.sample||(!data.manual&&!data.fitbit)||paused))return;
@@ -129,9 +131,10 @@ globalThis.tempoFit=(()=>{
    data=next;book=personal;
    data.dates=[...new Set([...personalView().dates,...data.dates,through])].sort();
    rows=data.dates.map(d=>summary(data,d));rows.forEach(applySleep);
+   if(personal.keepHistory&&collectHistory(personal,rows,next))save();
    pos=rows.findIndex(r=>r.d===selected);if(pos<0)pos=rows.length-1;
    pairToday();render();
-   globalThis.tempoAutoShare?.schedule('fitbit');
+   if(!history)globalThis.tempoAutoShare?.schedule('fitbit');
    if(history)go('Home',true);
  }
  function pause(value=true){
@@ -162,6 +165,7 @@ globalThis.tempoFit=(()=>{
      capture.captured=new Date().toISOString();
      const next=parseSnapshot(capture);
      next.fitbit=true;
+     next.historical=history;
      const missing=Object.keys(next.errors).length;
      const hasData=Object.values(next.streams).some(x=>x.pts.length);
      next.hasReadings=hasData;
@@ -234,5 +238,5 @@ globalThis.tempoFit=(()=>{
  if(ret==='linked'){pause(false);savePersonalMode();if(data.sample)setData(personalView());}
  else if(ret)note=Object.hasOwn(notice,ret)?notice[ret]:notice.retry;
  check(!!note);
- return {paint,pause,apply,isSyncing:()=>working};
+ return {paint,pause,apply,isSyncing:()=>working||!!waiting,isHistory:()=>!!historyDate||!!data?.historical};
 })();

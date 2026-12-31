@@ -433,3 +433,43 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 .nightRow i{position:absolute;right:0;width:1px;background:linear-gradient(#baaaff70,#9acaff60)}
 .nightChart .axis{margin:0 0 14px;display:flex;justify-content:space-between;color:#ccc9dd;font-size:12px}
 .nightChart + .weekly{margin-top:16px}
+
+/* Personal briefing and rolling reports */
+.card.dayBrief{width:100%;display:grid;gap:5px;text-align:left;margin:14px 0;background:linear-gradient(120deg,#39326299,#202337aa);color:inherit}
+.dayBrief strong{font-size:21px;letter-spacing:-.035em}
+.dayBrief small{display:flex;justify-content:space-between;align-items:center;color:#d8c9ff}
+.dayBrief span,.performance output{font-size:14px;color:#dedcea}
+.periods{display:flex;border-radius:16px;background:#ffffff0a;padding:3px;margin:8px 0 14px}
+.periods button{flex:1;min-height:44px;font-size:14px;border-radius:13px;padding:2px;color:#cccbd6}
+.periods button[aria-pressed=true]{background:#c9baff;color:#151228;font-weight:650}
+.historyBars{display:flex;align-items:stretch;height:112px;gap:2px;border-bottom:1px solid #ffffff26;background:repeating-linear-gradient(to bottom,#ffffff0d 0 1px,transparent 1px 28px)}
+.historyBars button{flex:1;min-width:0;padding:0;display:flex;align-items:flex-end;justify-content:center}
+.historyBars button:after{content:'';width:90%;max-width:24px;height:var(--bar);border-radius:6px 6px 0 0;background:linear-gradient(#e3d7ff,#9080d3)}
+.historyBars button:focus:after{background:#ffbb91}
+.performance output{display:block;margin-top:14px}
+.milestone{display:flex;align-items:center;gap:16px;margin-top:15px}
+.milestone .medallion{width:56px;height:56px;margin:0}
+.milestone p{margin:3px 0}
+#dashboardPrefs input{appearance:auto;width:24px;height:24px;min-height:0;accent-color:#cfbfff}
+body[data-screen=Reports] .pair strong{text-align:right}
+body[data-screen=Reports] .pair span{overflow-wrap:anywhere}
+
+/* Personal tools */
+.foodTools summary,.sharedUpdates summary{cursor:pointer;min-height:44px;line-height:1.5;padding:10px 0;color:#cfbfff}
+.foodTools{border-bottom:1px solid #ffffff18;margin:8px 0}
+.foodTools input[type=file]{width:100%;font-size:13px}
+body[data-screen=Programme] .pair span,.sharedUpdates .pair span,.dayBrief small{overflow-wrap:anywhere}
+body[data-screen=Programme] .pair strong,.sharedUpdates .pair strong{max-width:60%;text-align:right}
+#personalNotice:empty{display:none}
+#personalNotice:not(:empty){background:#292643;border-radius:20px;padding:0 14px;margin:8px 0}
+.card.setupIntro{padding:20px;background:radial-gradient(ellipse at 100% 10%,#8061aa80,transparent 65%),linear-gradient(130deg,#33346b,#221d39 80%);overflow-wrap:anywhere}
+.setupIntro small{display:flex;align-items:center;gap:10px;color:#eee8ff;line-height:1.4}
+.setupIntro svg{flex:none}
+.setupIntro h2{margin:18px 0 6px;font-size:clamp(23px,6.5vw,30px);letter-spacing:-.045em}
+.setupIntro p{color:#e0dcf4;font-size:15px;line-height:1.45;margin:6px 0 18px}
+#main .setupIntro .pill{padding:0 19px;min-height:44px;background:#ebe5ff;color:#241c3b;font-weight:650;font-size:14px}
+.sharedUpdates.card{margin-top:16px}
+.sharedUpdates summary,.foodTools summary{display:flex;justify-content:space-between;align-items:center}
+.sharedUpdates .pair{gap:10px;line-height:1.4}
+.historyBars button{min-width:0}
+.periods button:focus-visible,.historyBars button:focus-visible{outline-offset:-2px}

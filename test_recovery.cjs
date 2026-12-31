@@ -7,6 +7,29 @@ const score=(target=row,history=all)=>estimateRecovery(target,history,510);
 const v=score();
 const quality=(target=row,history=all)=>sleepQuality(target,history,510);
 const q=quality();
+const reportLog={days:{}};
+for(let i=1;i<=36;i++){
+ const d=new Date(Date.parse(row.d)-i*86400000).toISOString().slice(0,10);
+ reportLog.days[d]={workouts:[{mins:40,effort:5,sets:[]}],check:{energy:i%2?4:2,late:i%2?'No':'Yes'}};
+}
+const ledger=performanceDays(reportLog,all,row.d);
+const guide=trainingGuide(ledger,80,false);
+assert.equal(guide.typical,1400);
+assert.equal(guide.week.load,1200);
+assert.equal(guide.target.length,2);
+assert.equal(trainingGuide(ledger,null,false).target,null);
+assert.equal(trainingGuide(ledger,80,true).target,null);
+assert.equal(trainingGuide([],80,false).target,null);
+{
+ const other=performanceDays({days:{[row.d]:{workouts:[{mins:100,effort:10}]}}},[],row.d);
+ assert.equal(trainingGuide(other,80,false).target,null);
+ assert.deepEqual(trainingGuide([...ledger.filter(x=>x.age),...other],80,false).target,guide.target);
+}
+assert.equal(habitOutcome(ledger,'late','energy').diff,2);
+assert.equal(habitOutcome(ledger.slice(-5),'late','energy').diff,null);
+assert.equal(periodStats(ledger,30).sessions,29);
+assert.equal(sleepTiming([],row.d).mid,null);
+assert.ok(finite(sleepTiming(all,row.d).mid));
 const events={start:0,t:60*minute,stages:[['AWAKE',0,minute],['LIGHT',minute,30*minute],
  ['AWAKE',30*minute,32*minute],['DEEP',32*minute,59*minute],['AWAKE',59*minute,60*minute]],
  brief:[['BRIEF',31*minute,33*minute],['BRIEF',40*minute,41*minute]]};
@@ -23,6 +46,11 @@ logs.days[date]=session(90);
 logs.days['2026-12-29']=session(200);
 assert.equal(sleepPlan(date,week,logs).training,20);
 assert.equal(sleepPlan(date,week,logs).target,523);
+const main={main:true,start:0,t:360*minute,v:360,d:date};
+const nap={main:false,start:Date.parse(date+'T13:00'),t:Date.parse(date+'T13:30'),v:30,d:date};
+const napRow=summary({streams:{sleep:{pts:[main,nap,nap]}}},date);
+assert.equal(napRow.napMinutes,30);
+assert.equal(sleepPlan(date,[napRow],logs).catchUp,23);
 assert.equal(sleepPlan(date,week,{goal:420,days:{}}).target,420);
 assert.equal(sleepPlan(date,week,{goal:480,days:{}}).training,0);
 const calm=all.slice(-9,-1).map(h=>({...h,sleep:{...h.sleep,stages:[['LIGHT',h.sleep.start,h.sleep.t]]}}));
