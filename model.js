@@ -202,7 +202,9 @@ function predictLift(log,date,sets){
  const first=matches.map(a=>a[0]);
  const typical=median(first.map(s=>s.kg));
  const example=first.slice().sort((a,b)=>Math.abs(a.kg-typical)-Math.abs(b.kg-typical))[0];
- return {lift:example.lift,kg:example.kg,reps:example.reps,sets:Math.round(median(matches.map(a=>a.length))),count:win[1].count};
+ const total=[...votes.values()].reduce((sum,v)=>sum+v.count,0),count=win[1].count;
+ const confidence=count>=5&&count/total>=.75?'Strong pattern':count>=3&&count/total>=.5?'Moderate pattern':'Learning';
+ return {lift:example.lift,kg:example.kg,reps:example.reps,sets:Math.round(median(matches.map(a=>a.length))),count,total,confidence};
 }
 
 // A review uses only earlier personal workouts. Never convert pulse peaks to sets.
@@ -215,9 +217,10 @@ function routineFor(log,date,start){
  const choice=matched[0]||history[0];
  if(!choice)return null;
  const sets=choice.w.sets.map(({lift,kg,reps,rir})=>({lift,kg,reps,rir:rir==='warmup'?'warmup':''}));
- return {date:choice.d,sets,name:matched.length?cluster.label:'Last lifting session',predicted:!!matched.length};
+ return {date:choice.d,sets,name:matched.length?cluster.label:'Last lifting session',predicted:!!matched.length,
+  evidence:matched.length?split.next.hits+' of '+split.next.total+' similar transitions':'History only'};
 }
-function pulseReview(points,start,end){
+function pulseReview(points,start,end,events=[]){
  const width=10000,n=Math.floor((end-start)/width);
  if(n<12||n>8640)return null;
  const bins=Array.from({length:n},()=>[]);
@@ -225,7 +228,11 @@ function pulseReview(points,start,end){
    const i=Math.floor((p.t-start)/width);
    if(i>=0&&i<n&&finite(p.v)&&p.v>0)bins[i].push(p.v);
  }
- const values=bins.map(median),seen=values.filter(finite);
+ let paused=false,event=0;
+ const values=bins.map((bin,i)=>{
+  while(event<events.length&&events[event].t<=start+i*width)paused=events[event++].type.endsWith('PAUSE');
+  return paused?null:median(bin);
+ }),seen=values.filter(finite);
  if(seen.length<n*.8)return null;
  const peaks=[];
  for(let i=3;i<n-3;i++){

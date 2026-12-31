@@ -413,6 +413,7 @@ body[data-screen=Nutrition],body[data-screen=Journal]{--hue:325}
 .routine-review small{display:block}
 #detected .routine-review .energy-check input{appearance:auto;min-height:22px;width:22px;margin:0;padding:0}
 #detected .pulse-review{margin:10px 0}
+#sheet :is(#workout,#detected)>details>summary{display:flex;justify-content:space-between;min-height:44px;font-size:15px;color:var(--accent);cursor:pointer}
 .pulse-review svg{width:100%;margin:10px 0}
 #detected .pill{width:100%}
 

@@ -581,7 +581,7 @@ function reviewFitbit(index){
  <p class="fit-time">Fitbit · ${clock(ex.t)} – ${clock(ex.end)} · ${mins} min</p>
  ${choices?'<details class="advanced"><summary>Already logged this workout?</summary><p>Link it to one entry below to count it once. Your time, effort and sets will stay the same.</p>'+choices+'</details>':''}
  <label>Activity<select name="type">${options}</select></label>
- ${pulsePanel(ex)}
+ ${workoutAnalysis(ex)}
  <fieldset><legend>How hard was your workout?</legend>
  <div class="effort-grid">${Array.from({length:10},(_,i)=>`<label><input type="radio" name="effort" value="${i+1}" required><span>${i+1}</span></label>`).join('')}</div>
  <div class="flex"><small>Easy</small><small>Maximal</small></div></fieldset>
@@ -628,10 +628,12 @@ function saveDetected(form,edit,usePlan=false,pair=null){
 function workout(id,imported,record){
  const w=record?.w||current().workouts?.[id]||imported||{type:'Strength',mins:45,effort:5,time:clock(Date.now()),sets:[]};
  const edit=id!=='new';
+ const row=todayRow(),linked=edit?[...reconcileSessions(row.d,row,current().workouts||[]).matches].find(([,j])=>j===Number(id)):null;
  const options=sports.map(n=>`<option ${n===w.type?'selected':''}>${n}</option>`).join('');
  const fallback=!edit&&!imported?routineFor(book,todayRow().d,Date.parse(todayRow().d+'T00:00:00')):null;
  show((edit?'Edit':'Log')+' activity · '+shortDate(todayRow().d),sampleNote()+`<form id="workout" data-index="${id}">
  <small class="workStatus" role="status" data-draft-status></small>
+ ${linked?workoutAnalysis(row.exercise[linked[0]],w):''}
  <div class="sport-head"><strong>Activity</strong><select aria-label="Activity" name="type">${options}</select></div>${sportTiles()}
  <div class="two">${field('time','Start',w.time,'type="time" required') }${qty('mins','Minutes',w.mins,1440,1)}</div>
  <div class="effort-step">${button('−','data-effort-step="-1" aria-label="Decrease effort"')}${qty('effort','Effort · 1–10',w.effort,10,1)}${button('+','data-effort-step="1" aria-label="Increase effort"')}</div>
@@ -680,7 +682,7 @@ function updateVolume(){
  const inputRows=[...el('sets').children];
  const filled=sets.filter(s=>s.lift.trim());
  const idea=predictLift(book,todayRow().d,sets.map((s,i)=>({...s,rir:inputRows[i].querySelector('select').value})));
- coach.innerHTML=idea?button(`<small>${filled.length?'Up next':restore&&!restore.hidden?'Alternative opener':'Suggested opener'} · ${idea.count} prior session${idea.count===1?'':'s'}</small><strong>${esc(idea.lift)} ${icon('add',18)}</strong><span>${num(idea.kg)} kg × ${idea.reps} · Usually ${idea.sets} sets</span>`,'data-coach','coach-pick'):'<small>Log your usual exercises to teach Tempo your order.</small>';
+ coach.innerHTML=idea?button(`<small>${filled.length?'Up next':restore&&!restore.hidden?'Alternative opener':'Suggested opener'} · ${idea.confidence} · ${idea.count}/${idea.total} prior choices</small><strong>${esc(idea.lift)} ${icon('add',18)}</strong><span>${num(idea.kg)} kg × ${idea.reps} · Usually ${idea.sets} sets</span>`,'data-coach','coach-pick'):'<small>Log your usual exercises to teach Tempo your order.</small>';
  coach.hidden=form.dataset.index!=='new'||form.elements.skipPerformance.value==='yes';
  el('previous').textContent='Total volume · '+num(volume({sets}))+' kg';
 }
@@ -1018,15 +1020,33 @@ function reviewQueue(r){
  const latest=pending.sort((a,b)=>b.ex.t-a.ex.t)[0];
  return latest?button(`<small>${pending.length} Fitbit workout${pending.length===1?'':'s'} to review</small><strong>${esc(latest.ex.label)} ${arrow}</strong><span>${shortDate(latest.date)} · ${clock(latest.ex.t)}</span>`,`data-pending="${latest.i}" data-review="${latest.j}"`,'coach-pick pending-review'):'';
 }
-function pulsePanel(ex){
- const result=pulseReview(data.streams[HR]?.pts||[],ex.t,ex.end);
+function workoutAnalysis(ex,log){
+ const m=ex.metrics||{},stats=[];
+ const add=(name,value,unit,scale=1)=>{if(finite(value))stats.push(item(name,num(value/scale)+unit));};
+ add('Active time',m.seconds,' min',60);
+ add('Active energy',m.kcal,' kcal');
+ add('Average heart rate',m.bpm,' bpm');
+ add('Steps',m.steps,'');
+ add('Distance',m.distance,' m',1000);
+ add('Active zone minutes',m.zone,' min');
+ const events=(m.events||[]).map(e=>item(e.type.toLowerCase().replace('_',' '),clock(e.t)));
+ const splits=(m.splits||[]).map((s,i)=>item('Split '+(i+1),clock(s.t)+' – '+clock(s.end)+(finite(s.meters)?' · '+num(s.meters/1000)+' m':'')));
+ return (stats.length||events.length||splits.length?'<details><summary>Google Health · Workout details</summary>'+stats.join('')+events.join('')+splits.join('')+'</details>':'')+pulsePanel(ex,log);
+}
+function pulsePanel(ex,log){
+ const result=pulseReview(data.streams[HR]?.pts||[],ex.t,ex.end,ex.metrics?.events);
  if(!result)return '<p>Not enough continuous heart-rate data to estimate effort peaks.</p>';
  const {values,peaks,typical}=result;
  const valid=values.filter(finite),min=Math.min(...valid),span=Math.max(1,Math.max(...valid)-min);
  const path=values.map((v,i)=>finite(v)?(finite(values[i-1])?'L':'M')+(i*300/(values.length-1)).toFixed(1)+' '+(54-48*(v-min)/span).toFixed(1):'').join('');
- return `<details class="pulse-review"><summary>${peaks.length} possible effort peaks · Experimental</summary>
+ const lifting=(log?.type||fitSport(ex.label))==='Strength';
+ const times=peaks.map(t=>clock(t)).join(' · ');
+ return `<details class="pulse-review"><summary>Heart rate · ${peaks.length} possible effort peaks</summary>
+ <p>${clock(ex.t)} – ${clock(ex.end)} · ${valid.length} of ${values.length} ten-second intervals</p>
  <svg viewBox="0 0 300 60" aria-hidden="true"><path d="${path}" stroke="#bfaaff" stroke-width="1.6" fill="none"/>${peaks.map(t=>`<circle cx="${(t-ex.t)/10000*300/(values.length-1)}" cy="4" r="2.5" fill="#ffba9b"/>`).join('')}</svg>
- <small>Median ${typical} bpm · ${peaks.map(clock).join(' · ')||'No clear peaks'}</small>
+ <small>Median ${typical} bpm · Range ${min}–${Math.max(...valid)} bpm</small>
+ ${lifting&&peaks.length?'<p>Experimental · '+peaks.length+' possible sets'+(log?.sets?.length?' · '+log.sets.length+' logged':'')+'</p>':''}
+ <small>${times||'No clear peaks'}</small>
  <p>Looks for a rise and fall of at least 10 bpm within 30 seconds on each side, one minute apart. Peaks can miss sets or reflect other movement. They never count toward your training log.</p></details>`;
 }
 function routinePanel(plan){
@@ -1036,7 +1056,7 @@ function routinePanel(plan){
    if(!groups.has(s.lift))groups.set(s.lift,[]);
    groups.get(s.lift).push(num(s.kg)+' × '+s.reps+(s.rir==='warmup'?' (warm-up)':''));
  }
- return `<div class="routine-review"><small>${plan.predicted?'Likely routine':'Previous routine'} · ${shortDate(plan.date)}</small><h2>${esc(plan.name)}</h2>
+ return `<div class="routine-review"><small>${plan.predicted?'Likely routine':'Previous routine'} · ${shortDate(plan.date)} · ${esc(plan.evidence)}</small><h2>${esc(plan.name)}</h2>
  ${[...groups].map(([lift,lines])=>`<div><strong>${esc(lift)}</strong><small>kg × reps · ${lines.join(' · ')}</small></div>`).join('')}
  <p>From your log. Fitbit did not measure these lifts. RIR resets to Auto.</p>
  <label class="energy-check"><input type="checkbox" name="repeatExact">I did these exact sets, weights and reps</label></div>`;

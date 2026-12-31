@@ -43,6 +43,23 @@ function stats(pts){
   }
   return {dup,median:median(gaps),max:max||null};
 }
+// Retain only the workout fields used by the private review. No routes or identifiers.
+function workoutMetrics(x){
+ const m=x.metricsSummary||{};
+ const number=v=>typeof v==='number'||typeof v==='string'&&v.trim()?Number(v):NaN;
+ const valid=v=>Number.isFinite(number(v))&&number(v)>=0?number(v):null;
+ const seconds=/^\d+(\.\d+)?s$/.test(x.activeDuration)?valid(x.activeDuration.slice(0,-1)):null;
+ const events=Array.isArray(x.exerciseEvents)?x.exerciseEvents:[];
+ const splits=Array.isArray(x.splitSummaries)?x.splitSummaries:[];
+ const start=Date.parse(x.interval.startTime),end=Date.parse(x.interval.endTime);
+ return {seconds:seconds!=null&&seconds<=(end-start)/1000?seconds:null,
+  kcal:valid(m.caloriesKcal),steps:valid(m.steps),distance:valid(m.distanceMillimeters),
+  bpm:valid(m.averageHeartRateBeatsPerMinute),zone:valid(m.activeZoneMinutes),
+  events:events.map(e=>({t:Date.parse(e?.eventTime),type:e?.eventType??e?.type}))
+    .filter(e=>e.t>=start&&e.t<=end&&['PAUSE','AUTO_PAUSE','RESUME','AUTO_RESUME'].includes(e.type)).sort((a,b)=>a.t-b.t),
+  splits:splits.map(s=>({t:Date.parse(s?.startTime),end:Date.parse(s?.endTime),meters:valid(s?.metricsSummary?.distanceMillimeters)}))
+    .filter(s=>s.t>=start&&s.end<=end&&s.end>s.t)};
+}
 function parseSnapshot(file){
   if(file?.format!=='tempo-air-v1'||!file.streams||typeof file.streams!=='object'||
      !Number.isFinite(Date.parse(file.captured))) throw Error('Choose a Tempo snapshot created by capture.py.');
@@ -68,6 +85,7 @@ function parseSnapshot(file){
       if(id==='active-energy-burned')p.end=Date.parse(x.interval?.endTime??x.endTime);
       if(id==='exercise'){
         p.end=Date.parse(x.interval?.endTime);
+        if(x.interval)p.metrics=workoutMetrics(x);
         p.label=String(x.displayName||x.exerciseType?.displayName||x.exerciseType?.name||(typeof x.exerciseType==='string'&&x.exerciseType)||'Workout').split('/').pop();
       }
       if(id==='sleep'){

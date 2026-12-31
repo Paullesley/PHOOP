@@ -49,12 +49,26 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const pulse=await page.evaluate(()=>{
    const t=Date.now()-3600000,end=t+1800000;
    const pts=Array.from({length:180},(_,i)=>({t:t+i*10000,v:100+Math.max(0,20-8*Math.abs(i%12-6))}));
-   data.streams[HR]={pts};todayRow().exercise=[{label:'Weight training',t,end}];
+   const iso=ms=>new Date(ms).toISOString();
+   const exercise={displayName:'Weight training',interval:{startTime:iso(t),endTime:iso(end)},activeDuration:'1740s',
+    metricsSummary:{caloriesKcal:123,distanceMillimeters:'50000',steps:0,averageHeartRateBeatsPerMinute:110},
+    exerciseEvents:[{eventType:'PAUSE',eventTime:iso(t+40000)},{eventType:'RESUME',eventTime:iso(t+100000)}]};
+   const parsed=parseSnapshot({format:'tempo-air-v1',captured:iso(end),streams:{exercise:[{exercise}]}});
+   data.streams[HR]={pts};todayRow().exercise=parsed.streams.exercise.pts;
    writeDay({workouts:[]});render();
    return [pulseReview(pts,t,end).peaks.length,pulseReview(pts.slice(0,50),t,end)];
  });
  assert.deepEqual(pulse,[15,null]);
+ assert.deepEqual(await page.evaluate(()=>{
+   const log=blank(),date='2026-12-28';
+   for(let i=1;i<=5;i++)log.days[dateBefore(date,i)]={workouts:[{type:'Strength',sets:[{lift:'Bench',kg:55,reps:8}]}]};
+   const prior=predictLift(log,date,[]);
+   for(const d of Object.values(log.days))d.workouts[0].sets[0].lift='Squat';
+   return [prior.confidence,predictLift(log,date,[]).lift,predictLift(blank(),date,[])];
+ }),['Strong pattern','Squat',null]);
  await page.click('[data-device]');
+ assert.match(await page.textContent('#detected'),/123 kcal/);
+ assert.match(await page.textContent('#detected'),/14 possible sets/);
  await page.click('.pulse-review summary');
  if(process.env.TEMPO_PREVIEWS)await page.screenshot({path:'docs/aurora/Review.png'});
  assert.equal(await page.isChecked('[name=repeatExact]'),false);
