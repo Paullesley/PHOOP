@@ -35,6 +35,10 @@ for(const size of [180,192,512]){
   const path='/tempo-'+size+'.png';
   files[path]=readFileSync(new URL('.'+path,import.meta.url),'base64');
 }
+// Inline the same launch treatment on the public sign-in page without another request.
+const launchStyle=files['/index.html'].match(/<style id="launchStyle">[\s\S]*?<\/style>/)[0];
+const launchMark=files['/index.html'].match(/<div id="tempoLaunch"[^>]*><svg[^]*?<\/svg><\/div>/)[0];
+files['/login.html']=files['/login.html'].replace('</head>',launchStyle+'</head>').replace('<body class="signin">','<body class="signin">'+launchMark);
 for(const path of ['/index.html','/login.html']){
   files[path]=files[path].replace('</head>','<link rel="manifest" href="/tempo.webmanifest"><link rel="apple-touch-icon" href="/tempo-180.png"><link rel="icon" href="/tempo-192.png"></head>')
     .replace('img-src data:;', "img-src 'self' data:; manifest-src 'self'; worker-src 'self';");

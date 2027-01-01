@@ -11,6 +11,20 @@
 <meta name="apple-mobile-web-app-title" content="Tempo">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Tempo · Training and recovery</title>
+<style id="launchStyle">
+#tempoLaunch{
+ position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;
+ visibility:hidden;background:#0e0c1bf7;
+ animation:tempoReveal 940ms ease-out both
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+ #tempoLaunch{background:#0e0c1b8c;-webkit-backdrop-filter:blur(44px) saturate(125%);backdrop-filter:blur(44px) saturate(125%)}
+}
+#tempoLaunch svg{width:88px;height:88px;filter:drop-shadow(0 4px 24px #cc99ff38);animation:tempoMarkIn 420ms ease-out both}
+@keyframes tempoReveal{0%,64%{visibility:visible;opacity:1}100%{visibility:hidden;opacity:0}}
+@keyframes tempoMarkIn{from{opacity:.45;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){#tempoLaunch,#tempoLaunch svg{animation:none;display:none}}
+</style>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="mobile.css">
 <link rel="stylesheet" href="muscles.css">
@@ -31,6 +45,7 @@
 <script defer src="mobile.js"></script>
 </head>
 <body>
+<div id="tempoLaunch" aria-hidden="true"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" stroke-width="13"><path stroke="#ffcf96" d="M13 61L27 38"/><path stroke="#ff916e" d="M35 76L65 24"/><path stroke="#d0b5ff" d="M73 62L87 39"/></svg></div>
 <header id="top"></header>
 <main id="main"></main>
 <nav id="nav" aria-label="Main"></nav>
