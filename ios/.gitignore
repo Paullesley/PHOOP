@@ -1,0 +1,6 @@
+!**/Contents.json
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.ipa
+*.xcarchive

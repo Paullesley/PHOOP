@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 BASE = Path(__file__).resolve().parent
 ASSETS = {"/" + name: name for name in (
     "friends-core.js", "friends.js", "aurora.js", "friends.css",
-    "muscles.js", "muscle-ui.js", "muscles.css",
+    "muscles.js", "muscle-ui.js", "muscles.css", "ble/public/measurement.js", "live-heart.js",
     "index.html", "mobile.css", "style.css", "data.js", "model.js", "recovery.js", "app.js", "personal-tools.js", "training-tools.js", "daily-tools.js", "workout-drafts.js", "mobile.js", "README.md"
 )}
 ASSETS["/"] = "index.html"

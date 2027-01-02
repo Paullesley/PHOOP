@@ -17,11 +17,71 @@ function zoneFor(r,p){
  return ['LIGHT','MODERATE','VIGOROUS','PEAK'].includes(z?.heartRateZoneType)?z.heartRateZoneType:'';
 }
 let workoutStart=0;
+function bluetoothDay(r){
+ return r.d===day(Date.now())&&!data.sample&&!data.historical&&(data.fitbit||data.manual);
+}
+function headerPulse(r){
+ const stream=liveHeart.state(),today=r.d===day(Date.now());
+ const connected=bluetoothDay(r)&&stream.active;
+ const point=connected&&stream.point;
+ const last=point||lastPulse(r);
+ const age=last?(today?pulseAge(last.t)+' ago':clock(last.t)):'No reading';
+ return {last,zone:zoneFor(r,last),live:!!point,hint:point?'Live · Bluetooth':age,
+  detail:point?point.v+' bpm · Bluetooth':last?last.v+' bpm · '+clock(last.t):'No reading'};
+}
+function refreshHeart(){
+ const r=todayRow();
+ if(!r)return;
+ if(liveHeart.state().active&&(data.sample||data.historical||!(data.fitbit||data.manual))){
+  liveHeart.stop();return;
+ }
+ const tile=document.querySelector('.metric-heart');
+ if(tile){
+  const {last,zone,live,hint,detail}=headerPulse(r);
+  const label=tile.querySelector('small[data-heart-label]');
+  tile.querySelector('[data-heart-value]').textContent=last?num(last.v):'—';
+  tile.dataset.zone=zone;
+  tile.setAttribute('aria-label','Heart rate '+(last?.v??'Unavailable')+' bpm '+hint);
+  label.textContent=hint;
+  label.toggleAttribute('data-live',live);
+  if(!live&&last&&r.d===day(Date.now()))label.dataset.age=last.t;
+  else delete label.dataset.age;
+  el('heartDetail').textContent=detail;
+  el('heartZone').textContent=zone||'Unavailable';
+ }
+ if(el('blePanel'))paintBluetooth(r);
+}
+window.addEventListener('tempo-heart',refreshHeart);
+function bluetoothPanel(r){
+ if(!bluetoothDay(r))return '';
+ if(!liveHeart.state().supported)return '<details><summary>Live Bluetooth heart rate</summary><p>Open this Tempo site in Bluefy on iPhone or Chrome or Edge on Windows. Sign in there, then tap today’s heart rate.</p></details>';
+ return '<section id="blePanel"><div class="flex"><strong>Bluetooth heart rate</strong><b id="bleValue"></b></div>'+
+  '<p role="status" id="bleState"></p><div id="bleMetrics" hidden></div>'+
+  button('Connect Fitbit Air','id="bleConnect"','primary')+
+  button('Show all nearby devices','id="bleScan"','pill')+
+  '<p>Visible in this tab only. Changing apps or locking your screen disconnects the band. Live readings aren’t saved or shared.</p></section>';
+}
+function paintBluetooth(r){
+ const {active,point,message,points,count}=liveHeart.state();
+ const label=point?point.v+' bpm':'—';
+ el('bleValue').textContent=label;
+ if(el('bleState').textContent!==message)el('bleState').textContent=message;
+ const action=el('bleConnect');
+ action.textContent=active?'Disconnect Bluetooth':'Connect Fitbit Air';
+ action.disabled=!active&&!bluetoothDay(r);
+ el('bleScan').hidden=active||!bluetoothDay(r);
+ const metrics=el('bleMetrics');
+ metrics.hidden=!count;
+ if(!count){metrics.textContent='';return;}
+ const {median}=gapSummary(points);
+ const zone=point&&zoneFor(r,point);
+ metrics.textContent=[zone,count+' readings',median!=null?'Median gap '+(median/1000).toFixed(2)+'s':''].filter(Boolean).join(' · ');
+}
 function todayWidgets(r){
- const last=lastPulse(r),zone=zoneFor(r,last),today=r.d===day(Date.now());
+ const {last,zone,live,hint:heartHint,detail}=headerPulse(r),today=r.d===day(Date.now());
  const active=today&&(workoutStart||r.exercise?.find(w=>w.t<=Date.now()&&w.end>Date.now())?.t);
  const values={
-  heart:[last?.v,'bpm',last?(today?pulseAge(last.t)+' ago':clock(last.t)):'No reading','data-diagnostics','Recovery'],
+  heart:[last?.v,'bpm',heartHint,'data-diagnostics','Recovery'],
   energy:[r.activeKcal,'kcal',r.energyConflict?'Overlap':'Active','data-tab="Nutrition"','Strain'],
   steps:[r.steps,'','Steps','data-tab="Health"','Walking']
  };
@@ -29,11 +89,13 @@ function todayWidgets(r){
  const tiles=order.map(k=>{
   if(k==='timer')return button('<strong data-elapsed="'+active+'">'+elapsed(active)+'</strong><small>Workout</small>','data-diagnostics','metricTile');
   const [value,unit,hint,route,symbol]=values[k];
-  return button('<strong>'+icon(symbol,16)+(finite(value)?num(value):'—')+' <small>'+unit+'</small></strong><small '+(k==='heart'&&last&&today?'data-age="'+last.t+'"':'')+'>'+hint+'</small>',route+' aria-label="'+homePanels[k]+' '+(value??'Unavailable')+' '+unit+' '+hint+'" data-zone="'+(k==='heart'?zone:'')+'"','metricTile metric-'+k);
+  const display=finite(value)?num(value):'—';
+  const attrs=k==='heart'?'data-heart-label '+(live?'data-live':last&&today?'data-age="'+last.t+'"':''):'';
+  return button('<strong>'+icon(symbol,16)+(k==='heart'?'<span data-heart-value>'+display+'</span>':display)+' <small>'+unit+'</small></strong><small '+attrs+'>'+hint+'</small>',route+' aria-label="'+homePanels[k]+' '+(value??'Unavailable')+' '+unit+' '+hint+'" data-zone="'+(k==='heart'?zone:'')+'"','metricTile metric-'+k);
  });
  if(!tiles.length)return '';
- const details=(order.includes('heart')?item('Heart rate',last?last.v+' bpm · '+clock(last.t):'No reading')+
-  item('Personal zone',zone||'Unavailable'):'')+
+ const details=(order.includes('heart')?item('Heart rate','<span id="heartDetail">'+detail+'</span>')+
+  item('Personal zone','<span id="heartZone">'+(zone||'Unavailable')+'</span>'):'')+
   (order.includes('energy')?item('Active calories',finite(r.activeKcal)?num(r.activeKcal)+' kcal':'Unavailable'):'')+
   (order.includes('steps')?item('Steps',finite(r.steps)?num(r.steps):'Unavailable'):'');
  return '<div class="metricRow"><div class="metricBar">'+tiles.join('')+
@@ -70,13 +132,22 @@ function pulseDiagnostics(){
   const saved=JSON.parse(localStorage.getItem(probeKey));
   if(saved&&Array.isArray(saved.events)&&[15,30,60].includes(saved.minutes))run=saved;
  }catch{storage=false;}
- show('Live data diagnostics',sampleNote()+'<div id="probeHead"></div><p id="pulseNote" role="status"></p>'+
+ show('Live data diagnostics',sampleNote()+bluetoothPanel(r)+
+  (today?button(workoutStart?'Stop workout timer':'Start workout timer','data-timer-toggle','pill')+'<p>Timer only. No workout is logged.</p>':'')+
+  '<h3>Google Health sync test</h3><div id="probeHead"></div><p id="pulseNote" role="status"></p>'+
   '<div id="probeControls"></div><div id="pulseStats"></div>'+
   '<details id="batchReport"><summary>Sync timeline</summary><div></div></details>'+
   '<p>Checks every 10 seconds while visible. Time away is paused. The first check and checks after gaps establish a baseline. Batches show when Tempo first saw newer readings, not the exact Fitbit sync time.</p>'+
   '<p>Timing results stay in this browser for your account until cleared. Only the latest test is kept.</p>'+
-  (today?button(workoutStart?'Stop workout timer':'Start workout timer','data-timer-toggle','pill')+'<p>Timer only. No workout is logged.</p>':'')+
   link('Heart rate history','Health','data-tab="Health"'));
+ if(el('blePanel')){
+  paintBluetooth(r);
+  el('bleScan').onclick=()=>{if(bluetoothDay(r))liveHeart.connect(true);};
+  el('bleConnect').onclick=()=>{
+   if(liveHeart.state().active)liveHeart.stop();
+   else if(bluetoothDay(r))liveHeart.connect();
+  };
+ }
  const stats=el('pulseStats'),note=el('pulseNote'),controls=el('probeControls'),head=el('probeHead'),timeline=el('batchReport');
  let active=false,away=false,last=0,next=0,busy=false,generation=0,tick,baseline=true;
  const valid=()=>stats.isConnected&&sheet.open&&source===data;
@@ -203,6 +274,7 @@ function pulseDiagnostics(){
 }
 setInterval(()=>{
  if(document.hidden)return;
+ if(liveHeart.state().active&&todayRow()&&(!bluetoothDay(todayRow())||document.querySelector('[data-live]')&&!liveHeart.state().point))refreshHeart();
  document.querySelectorAll('[data-age]').forEach(n=>n.textContent=pulseAge(+n.dataset.age)+' ago');
  document.querySelectorAll('[data-elapsed]').forEach(n=>n.textContent=elapsed(+n.dataset.elapsed));
 },1000);

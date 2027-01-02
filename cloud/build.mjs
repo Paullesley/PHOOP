@@ -15,6 +15,7 @@ const files = {};
 for (const file of [
   'index.html','style.css','mobile.css','muscles.css','friends.css',
   'data.js','model.js','recovery.js','app.js','muscles.js','muscle-ui.js',
+  'ble/public/measurement.js','live-heart.js',
   'friends-core.js','friends.js','aurora.js','personal-tools.js','training-tools.js','daily-tools.js','workout-drafts.js','mobile.js'
 ]) {
   files['/'+file] = readFileSync(new URL('../'+file,import.meta.url),'utf8');
